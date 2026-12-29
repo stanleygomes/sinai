@@ -4,6 +4,7 @@
 package harness
 
 import (
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -21,6 +22,9 @@ type Container struct {
 // Start runs an image and publishes its port only on this machine.
 func Start(t *testing.T, image string, port int, env, args []string) *Container {
 	t.Helper()
+	if name := os.Getenv("SINAI_TEST_REUSE"); name != "" {
+		return reuse(t, name, port)
+	}
 	call := []string{"run", "-d", "--rm", "--label", "sinai-test", "-p", "127.0.0.1::" + strconv.Itoa(port)}
 	for _, e := range env {
 		call = append(call, "-e", e)
@@ -31,15 +35,33 @@ func Start(t *testing.T, image string, port int, env, args []string) *Container 
 	}
 	c := &Container{t: t, id: strings.TrimSpace(string(out))}
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", "-v", c.id).Run() })
-	out, err = exec.Command("docker", "port", c.id, strconv.Itoa(port)+"/tcp").Output()
+	c.findPort(port)
+	return c
+}
+
+func (c *Container) findPort(port int) {
+	c.t.Helper()
+	out, err := exec.Command("docker", "port", c.id, strconv.Itoa(port)+"/tcp").Output()
 	if err != nil {
-		t.Fatalf("docker port: %v\n%s", err, c.logs())
+		c.t.Fatalf("docker port: %v\n%s", err, c.logs())
 	}
 	first, _, _ := strings.Cut(string(out), "\n")
 	c.Port, err = strconv.Atoi(first[strings.LastIndex(first, ":")+1:])
 	if err != nil {
-		t.Fatal(err)
+		c.t.Fatal(err)
 	}
+}
+
+// reuse takes a container that is already up, to repeat a slow test while
+// working on it. Only one made for tests, by its label.
+func reuse(t *testing.T, name string, port int) *Container {
+	t.Helper()
+	out, err := exec.Command("docker", "ps", "-q", "--filter", "label=sinai-test", "--filter", "name=^"+name+"$").Output()
+	if err != nil || len(out) == 0 {
+		t.Fatalf("no container for tests called %s: %v", name, err)
+	}
+	c := &Container{t: t, id: strings.TrimSpace(string(out))}
+	c.findPort(port)
 	return c
 }
 

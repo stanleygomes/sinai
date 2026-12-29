@@ -58,7 +58,7 @@ go
 
 func TestOracle(t *testing.T) {
 	c := harness.Start(t, "gvenzl/oracle-free:slim", 1521, []string{"ORACLE_PASSWORD=rootpw", "APP_USER=writer", "APP_USER_PASSWORD=" + writerPassword}, nil)
-	c.Ready(4*time.Minute, "", "healthcheck.sh")
+	c.Ready(9*time.Minute, "", "healthcheck.sh")
 	c.Must(`whenever sqlerror exit 1
 alter session set container = FREEPDB1;
 grant create view, create procedure to writer;
@@ -79,6 +79,7 @@ grant select on customers to reader;
 grant select on orders to reader;
 commit;
 `, "sqlplus", "-s", "/", "as", "sysdba")
+	time.Sleep(5 * time.Second) // a new table is not seen by a read-only transaction at once (ORA-01466)
 	f := sql("oracle", c.Port)
 	f.engine, f.conn.Database, f.table = oracle.Engine{}, "FREEPDB1", "writer.customers"
 	f.all = "select id, name, city, balance from writer.customers order by id"
