@@ -1,0 +1,49 @@
+[Unit]
+Description=Sinai, databases for AI agents
+Documentation=https://github.com/stanleygomes/sinai
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/sinai serve
+User=sinai
+Group=sinai
+Restart=on-failure
+RestartSec=2
+
+# Only this user opens the vault and the history. The folder of the sockets
+# is open, and each socket has its own mode.
+StateDirectory=sinai
+StateDirectoryMode=0700
+LogsDirectory=sinai
+LogsDirectoryMode=0700
+RuntimeDirectory=sinai
+RuntimeDirectoryMode=0755
+UMask=0077
+LimitCORE=0
+
+# The service needs the network and its folders, and nothing else.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

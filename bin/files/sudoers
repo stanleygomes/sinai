@@ -1,0 +1,4 @@
+# Written by the Sinai installer. The administrator types the password for
+# every command of Sinai: an agent in the same terminal cannot use the few
+# minutes in which sudo does not ask again.
+Defaults!/usr/bin/sinai timestamp_timeout=0
