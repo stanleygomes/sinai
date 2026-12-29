@@ -79,7 +79,7 @@ func failure(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.As(err, &command):
+	case errors.As(err, &command) && command.Code != 0: // without a code, it is the network
 		switch command.Code {
 		case 18:
 			return domain.Errorf(domain.Unreachable, "the server refused the login (18)")

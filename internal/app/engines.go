@@ -207,9 +207,10 @@ func tlsOf(c domain.Connection) (*tls.Config, error) {
 	return config, nil
 }
 
-// cleaner takes the password, the address and the login out of an error.
+// cleaner takes the password, the address and the login out of an error. A
+// driver may also tell the address the name of the server led to.
 func cleaner(t engine.Target) func(error) error {
-	var hide []string
+	hide := []string{`\b\d{1,3}(\.\d{1,3}){3}:\d+\b`, `\[[0-9a-fA-F:.]+(%\w+)?\]:\d+\b`}
 	if p := t.Password.Reveal(); p != "" {
 		hide = append(hide, regexp.QuoteMeta(p))
 	}
@@ -224,8 +225,8 @@ func cleaner(t engine.Target) func(error) error {
 	pattern := regexp.MustCompile(strings.Join(hide, "|"))
 	return func(err error) error {
 		err = engine.Failure(err)
-		if err == nil || len(hide) == 0 {
-			return err
+		if err == nil {
+			return nil
 		}
 		return domain.Errorf(domain.CodeOf(err), "%s", pattern.ReplaceAllString(err.Error(), "***"))
 	}
