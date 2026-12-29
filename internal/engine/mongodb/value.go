@@ -2,6 +2,7 @@ package mongodb
 
 import (
 	"encoding/hex"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -66,7 +67,8 @@ func (r *reader) word() string {
 	start := r.pos
 	for r.pos < len(r.src) {
 		c := r.src[r.pos]
-		if !(c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80) {
+		inWord := c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+		if !inWord {
 			break
 		}
 		r.pos++
@@ -198,12 +200,12 @@ func (r *reader) escape(b *strings.Builder) error {
 	if r.pos+size > len(r.src) {
 		return bad("invalid escape in a text")
 	}
-	n, err := strconv.ParseUint(r.src[r.pos:r.pos+size], 16, 32)
+	n, err := strconv.ParseUint(r.src[r.pos:r.pos+size], 16, 16)
 	if err != nil {
 		return bad("invalid escape in a text")
 	}
 	r.pos += size
-	b.WriteRune(rune(n))
+	b.WriteRune(rune(uint16(n)))
 	return nil
 }
 
@@ -231,7 +233,7 @@ func (r *reader) number() (any, error) {
 	}
 	text := r.src[start:r.pos]
 	if n, err := strconv.ParseInt(text, 0, 64); err == nil {
-		if int64(int32(n)) == n {
+		if n >= math.MinInt32 && n <= math.MaxInt32 {
 			return int32(n), nil
 		}
 		return n, nil

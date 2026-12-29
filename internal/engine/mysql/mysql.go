@@ -111,7 +111,7 @@ func definition(ctx context.Context, q sqldb.Querier, schema, name string) (stri
 	if err := rows.Scan(targets...); err != nil || len(cells) < 2 {
 		return "", err
 	}
-	return cells[1].String, nil
+	return cells[1].String, rows.Err()
 }
 
 func explain(err error) error {

@@ -83,7 +83,9 @@ func definition(ctx context.Context, q sqldb.Querier, _, name string) (string, e
 	defer func() { _ = rows.Close() }()
 	var text sql.NullString
 	if rows.Next() {
-		err = rows.Scan(&text)
+		if err := rows.Scan(&text); err != nil {
+			return "", err
+		}
 	}
-	return text.String, err
+	return text.String, rows.Err()
 }

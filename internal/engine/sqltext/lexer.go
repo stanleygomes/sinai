@@ -200,7 +200,8 @@ func (l *lexer) word() {
 	end := l.pos
 	for end < len(l.src) {
 		r, size := utf8.DecodeRuneInString(l.src[end:])
-		if !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '$' || r == '#' && l.d.Batch) {
+		inWord := unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '$' || r == '#' && l.d.Batch
+		if !inWord {
 			break
 		}
 		end += size

@@ -51,7 +51,7 @@ func (Engine) Open(ctx context.Context, t engine.Target) (engine.Session, error)
 	if err != nil {
 		return nil, engine.Failure(err)
 	}
-	config.Host, config.Port, config.Database = c.Host, uint16(c.Port), c.Database
+	config.Host, config.Port, config.Database = c.Host, uint16(c.Port), c.Database //nolint:gosec // Connection.Check limits the port
 	if config.Database == "" {
 		config.Database = "postgres"
 	}

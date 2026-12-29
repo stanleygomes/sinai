@@ -209,7 +209,7 @@ func (s *Session) change(ctx context.Context, tx *sql.Tx, statement string, limi
 
 func givesRows(statement string) bool {
 	words := strings.FieldsFunc(strings.ToUpper(statement), func(r rune) bool {
-		return !(r >= 'A' && r <= 'Z' || r == '_')
+		return (r < 'A' || r > 'Z') && r != '_'
 	})
 	if len(words) == 0 {
 		return false

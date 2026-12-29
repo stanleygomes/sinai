@@ -45,7 +45,7 @@ func (Engine) Open(ctx context.Context, t engine.Target) (engine.Session, error)
 	if err != nil {
 		return nil, engine.Failure(err)
 	}
-	c.Host, c.Port, c.Database = t.Connection.Host, uint64(t.Connection.Port), t.Connection.Database
+	c.Host, c.Port, c.Database = t.Connection.Host, uint64(t.Connection.Port), t.Connection.Database //nolint:gosec // Connection.Check limits the port
 	c.User, c.Password, c.AppName = t.User, t.Password.Reveal(), "sinai"
 	c.HostInCertificateProvided = true
 	if t.TLS != nil {
