@@ -16,7 +16,7 @@ check: ## what needs no container
 	go test ./internal/... ./tests/arch ./tests/cli
 
 engines: ## the light databases: 3 at a time, in containers
-	go test ./tests/engines -run 'Postgres|MySQL|MariaDB|SQLite|MongoDB|Redis' -parallel 3
+	go test ./tests/engines -run 'Postgres|MySQL|MariaDB|SQLite|MongoDB|Redis|TLS|FakeDatabase' -parallel 3
 
 sqlserver: ## 2 GB
 	go test ./tests/engines -run SQLServer
