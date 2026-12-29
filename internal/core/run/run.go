@@ -39,12 +39,13 @@ type Limits struct {
 	Statement     int
 	Time          time.Duration
 	LongTime      time.Duration
-	AtOnce        int
+	AtOnce        int // calls of one user that run
+	InLine        int // and that wait for their turn
 }
 
 // Usual are the limits of the service.
 func Usual() Limits {
-	return Limits{Rows: 100, MaxRows: 1000, Bytes: 1 << 20, Statement: 256 << 10, Time: 30 * time.Second, LongTime: 10 * time.Minute, AtOnce: 4}
+	return Limits{Rows: 100, MaxRows: 1000, Bytes: 1 << 20, Statement: 256 << 10, Time: 30 * time.Second, LongTime: 10 * time.Minute, AtOnce: 4, InLine: 32}
 }
 
 // Service runs what the policy lets run.
@@ -56,26 +57,45 @@ type Service struct {
 	Limits    Limits
 	Now       func() time.Time
 
-	mu   sync.Mutex
-	busy map[uint32]int
+	mu    sync.Mutex
+	lines map[uint32]*line
 }
 
-// enter counts the calls of a user; leave gives the place back.
-func (s *Service) enter(uid uint32) (leave func(), err error) {
+// line is where the calls of one user wait for their turn.
+type line struct {
+	places  chan struct{}
+	waiting int
+}
+
+// enter waits for one of the places of a user; leave gives it back. An agent
+// asks for many things at once, and they run a few at a time.
+func (s *Service) enter(ctx context.Context, uid uint32) (leave func(), err error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.busy == nil {
-		s.busy = map[uint32]int{}
+	if s.lines == nil {
+		s.lines = map[uint32]*line{}
 	}
-	if s.busy[uid] >= s.Limits.AtOnce {
-		return nil, domain.Errorf(domain.Busy, "%d calls already run for this user: wait for one to end", s.busy[uid])
+	l := s.lines[uid]
+	if l == nil {
+		l = &line{places: make(chan struct{}, s.Limits.AtOnce)}
+		s.lines[uid] = l
 	}
-	s.busy[uid]++
-	return func() {
+	if l.waiting >= s.Limits.InLine {
+		s.mu.Unlock()
+		return nil, domain.Errorf(domain.Busy, "%d calls already wait for this user: wait for one to end", s.Limits.InLine)
+	}
+	l.waiting++
+	s.mu.Unlock()
+	defer func() {
 		s.mu.Lock()
-		defer s.mu.Unlock()
-		s.busy[uid]--
-	}, nil
+		l.waiting--
+		s.mu.Unlock()
+	}()
+	select {
+	case l.places <- struct{}{}:
+		return func() { <-l.places }, nil
+	case <-ctx.Done():
+		return nil, domain.Errorf(domain.Busy, "%d calls already run for this user, and none ended in time", s.Limits.AtOnce)
+	}
 }
 
 // call is one thing being done, and its line in the log.
@@ -144,7 +164,7 @@ func (s *Service) List(who core.Caller) ([]catalog.Visible, error) {
 
 // session enters the line and logs in to read.
 func (s *Service) session(ctx context.Context, c *call, use func(Session) error) error {
-	leave, err := s.enter(c.event.UID)
+	leave, err := s.enter(ctx, c.event.UID)
 	if err != nil {
 		return c.refuse(err)
 	}
@@ -207,7 +227,10 @@ func (s *Service) Query(ctx context.Context, who core.Caller, connection, statem
 	if err != nil {
 		return domain.Rows{}, err
 	}
-	if limit <= 0 {
+	if limit < 0 {
+		return domain.Rows{}, c.refuse(domain.Errorf(domain.Invalid, "the limit of rows is a number above zero"))
+	}
+	if limit == 0 {
 		limit = s.Limits.Rows
 	}
 	keep := &keeper{limit: min(limit, s.Limits.MaxRows), bytes: s.Limits.Bytes}

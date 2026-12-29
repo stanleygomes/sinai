@@ -55,7 +55,9 @@ func (s *Service) ask(c *call, worst domain.Statement) (Execution, error) {
 // change runs statements that are already allowed. They are in the log
 // before they run, so that a crash cannot hide them.
 func (s *Service) change(ctx context.Context, c *call, statements []domain.Statement) ([]domain.Result, error) {
-	leave, err := s.enter(c.event.UID)
+	turn, cancelTurn := context.WithTimeout(ctx, s.Limits.Time)
+	defer cancelTurn()
+	leave, err := s.enter(turn, c.event.UID)
 	if err != nil {
 		return nil, c.refuse(err)
 	}

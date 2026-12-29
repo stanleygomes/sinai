@@ -220,12 +220,30 @@ func TestNothingRunsWithoutALog(t *testing.T) {
 
 func TestAtOnce(t *testing.T) {
 	s, _, _ := service(t, domain.Read, domain.Production)
+	s.Limits.Time = 50 * time.Millisecond
+	var leave func()
 	for range s.Limits.AtOnce {
-		if _, err := s.enter(1000); err != nil {
+		var err error
+		if leave, err = s.enter(context.Background(), 1000); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if _, err := s.Query(context.Background(), agent, "shop", "read a", 0); domain.CodeOf(err) != domain.Busy {
 		t.Errorf("no limit: %v", err)
+	}
+	time.AfterFunc(10*time.Millisecond, leave)
+	if _, err := s.Query(context.Background(), agent, "shop", "read a", 0); err != nil {
+		t.Errorf("it did not wait for its turn: %v", err)
+	}
+	s.Limits.InLine = 0
+	if _, err := s.enter(context.Background(), 1000); domain.CodeOf(err) != domain.Busy {
+		t.Errorf("the line has no end: %v", err)
+	}
+}
+
+func TestLimitOfRows(t *testing.T) {
+	s, _, _ := service(t, domain.Read, domain.Production)
+	if _, err := s.Query(context.Background(), agent, "shop", "read a", -5); domain.CodeOf(err) != domain.Invalid {
+		t.Errorf("a negative limit: %v", err)
 	}
 }
