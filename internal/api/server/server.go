@@ -30,7 +30,7 @@ func Serve(ctx context.Context, path string, mode fs.FileMode, only *uint32, rou
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	listener, err := net.Listen("unix", path)
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func guard(only *uint32, next http.Handler) http.Handler {
 		defer func() {
 			if p := recover(); p != nil {
 				// The value may hold data of someone: only the fact is logged.
-				slog.Error("a call broke", "path", r.URL.Path)
+				slog.Error("a call broke", "path", r.URL.Path) //nolint:gosec // slog quotes it
 				fail(w, domain.Errorf(domain.Internal, "Sinai failed on this call"))
 			}
 		}()

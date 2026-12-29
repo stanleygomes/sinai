@@ -151,30 +151,28 @@ func outcomeOf(r wire.Request) outcome {
 // server answers the tools with a client of the service.
 type server struct{ client *client.Client }
 
-func call[Out any](ctx context.Context, s server, path string, in any) (*mcp.CallToolResult, Out, error) {
-	out, err := client.Call[Out](ctx, s.client, path, in)
+func (s server) list(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, wire.Connections, error) {
+	out, err := client.Call[wire.Connections](ctx, s.client, wire.PathConnections, wire.Empty{})
 	return nil, out, err
 }
 
-func (s server) list(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, wire.Connections, error) {
-	return call[wire.Connections](ctx, s, wire.PathConnections, wire.Empty{})
-}
-
 func (s server) tables(ctx context.Context, _ *mcp.CallToolRequest, in onConnection) (*mcp.CallToolResult, tablesOutput, error) {
-	return call[tablesOutput](ctx, s, wire.PathTables, wire.About{Connection: in.Connection})
+	out, err := client.Call[tablesOutput](ctx, s.client, wire.PathTables, wire.About{Connection: in.Connection})
+	return nil, out, err
 }
 
 func (s server) describe(ctx context.Context, _ *mcp.CallToolRequest, in onTable) (*mcp.CallToolResult, describeOutput, error) {
-	return call[describeOutput](ctx, s, wire.PathDescribe, wire.About{Connection: in.Connection, Table: in.Table})
+	out, err := client.Call[describeOutput](ctx, s.client, wire.PathDescribe, wire.About{Connection: in.Connection, Table: in.Table})
+	return nil, out, err
 }
 
 func (s server) query(ctx context.Context, _ *mcp.CallToolRequest, in queryInput) (*mcp.CallToolResult, rows, error) {
-	_, r, err := call[wire.Rows](ctx, s, wire.PathQuery, wire.Statement{Connection: in.Connection, Statement: in.Statement, Limit: in.Limit})
+	r, err := client.Call[wire.Rows](ctx, s.client, wire.PathQuery, wire.Statement{Connection: in.Connection, Statement: in.Statement, Limit: in.Limit})
 	return nil, rowsOf(r), err
 }
 
 func (s server) execute(ctx context.Context, _ *mcp.CallToolRequest, in executeInput) (*mcp.CallToolResult, outcome, error) {
-	_, done, err := call[wire.Execution](ctx, s, wire.PathExecute, wire.Statement{Connection: in.Connection, Statement: in.Statement})
+	done, err := client.Call[wire.Execution](ctx, s.client, wire.PathExecute, wire.Statement{Connection: in.Connection, Statement: in.Statement})
 	if err != nil {
 		return nil, outcome{}, err
 	}

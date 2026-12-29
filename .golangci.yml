@@ -1,0 +1,51 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - errorlint
+    - forbidigo
+    - funlen
+    - gocognit
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - unparam
+  settings:
+    errcheck:
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    forbidigo:
+      forbid:
+        - pattern: ^panic$
+        - pattern: ^fmt\.Print
+          msg: only the command line prints, to the writers it receives
+    funlen:
+      lines: 60
+      statements: -1
+    gocognit:
+      min-complexity: 22
+    gosec:
+      excludes:
+        - G304 # opening the file a person names is the job
+        - G204
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+  exclusions:
+    rules:
+      - path: (_test\.go|^tests/)
+        linters: [funlen, gocognit, gosec, noctx, contextcheck, forbidigo]
+      - path: internal/cli/commands\.go
+        linters: [funlen]
+formatters:
+  enable: [gofmt]

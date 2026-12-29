@@ -27,6 +27,7 @@ type Error struct {
 	Message string
 }
 
+// Error gives the message, which is safe to show.
 func (e *Error) Error() string { return e.Message }
 
 // Errorf makes an [Error].

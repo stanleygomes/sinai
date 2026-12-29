@@ -44,8 +44,7 @@ type Service struct {
 	Now     func() time.Time
 }
 
-// ReadSecret, WriteSecret, SSHSecret and SSHPassphrase name the entries of
-// the vault.
+// ReadSecret names the password of the reading login in the vault.
 func ReadSecret(connection string) string { return "db:" + connection + ":read" }
 
 // WriteSecret names the password of the writing login.

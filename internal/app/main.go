@@ -55,7 +55,7 @@ func password(prompt string) (string, error) {
 	}
 	defer func() { _ = tty.Close() }()
 	fmt.Fprint(tty, prompt)
-	text, err := term.ReadPassword(int(tty.Fd()))
+	text, err := term.ReadPassword(int(tty.Fd())) //nolint:gosec // a file descriptor is small
 	fmt.Fprintln(tty)
 	return string(text), err
 }

@@ -84,6 +84,28 @@ func exitHelp() string {
 	return b.String()
 }
 
+// section is one command in docs/CLI.md.
+func section(b *strings.Builder, c Command) {
+	fmt.Fprintf(b, "\n### %s\n\n%s\n\n```sh\n%s\n```\n", c.Name(), c.Summary, line(c))
+	for _, p := range c.Details {
+		fmt.Fprintf(b, "\n%s\n", p)
+	}
+	if len(c.Flags) > 0 {
+		b.WriteString("\n| Option | |\n| --- | --- |\n")
+		for _, f := range c.Flags {
+			fmt.Fprintf(b, "| `%s` | %s |\n", strings.ReplaceAll(option(f), "|", "\\|"), strings.ReplaceAll(f.Help, "|", "\\|"))
+		}
+	}
+	b.WriteString("\n```sh\n")
+	for i, e := range c.Examples {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		fmt.Fprintf(b, "# %s\n%s\n", e[1], e[0])
+	}
+	b.WriteString("```\n")
+}
+
 // Markdown is docs/CLI.md.
 func Markdown() string {
 	var b strings.Builder
@@ -98,24 +120,7 @@ func Markdown() string {
 			if c.Admin != admin {
 				continue
 			}
-			fmt.Fprintf(&b, "\n### %s\n\n%s\n\n```sh\n%s\n```\n", c.Name(), c.Summary, line(c))
-			for _, p := range c.Details {
-				fmt.Fprintf(&b, "\n%s\n", p)
-			}
-			if len(c.Flags) > 0 {
-				b.WriteString("\n| Option | |\n| --- | --- |\n")
-				for _, f := range c.Flags {
-					fmt.Fprintf(&b, "| `%s` | %s |\n", strings.ReplaceAll(option(f), "|", "\\|"), strings.ReplaceAll(f.Help, "|", "\\|"))
-				}
-			}
-			b.WriteString("\n```sh\n")
-			for i, e := range c.Examples {
-				if i > 0 {
-					b.WriteString("\n")
-				}
-				fmt.Fprintf(&b, "# %s\n%s\n", e[1], e[0])
-			}
-			b.WriteString("```\n")
+			section(&b, c)
 		}
 	}
 	b.WriteString("\n## Exit codes\n\n| Code | Meaning |\n| --- | --- |\n")

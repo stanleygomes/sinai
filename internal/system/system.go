@@ -4,6 +4,7 @@ package system
 
 import (
 	"errors"
+	"math"
 	"net"
 	"os"
 	"os/user"
@@ -38,13 +39,14 @@ func Peer(conn net.Conn) (core.Caller, error) {
 	}
 	var cred *unix.Ucred
 	var failure error
-	err = raw.Control(func(fd uintptr) { cred, failure = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) })
+	err = raw.Control(func(fd uintptr) { cred, failure = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) }) //nolint:gosec // a file descriptor is small
 	if err = errors.Join(err, failure); err != nil {
 		return core.Caller{}, err
 	}
 	who := core.Caller{UID: cred.Uid, User: name(cred.Uid), PID: cred.Pid, Program: ancestry(cred.Pid)}
-	if login, ok := number(cred.Pid, "loginuid"); ok && login != 1<<32-1 && uint32(login) != cred.Uid {
-		who.Login = name(uint32(login))
+	// The login does not change with sudo; all ones means that there is none.
+	if login, ok := loginOf(cred.Pid); ok && login != math.MaxUint32 && login != cred.Uid {
+		who.Login = name(login)
 	}
 	return who, nil
 }
@@ -57,13 +59,13 @@ func name(uid uint32) string {
 	return id
 }
 
-func number(pid int32, file string) (uint64, bool) {
-	text, err := os.ReadFile("/proc/" + strconv.Itoa(int(pid)) + "/" + file)
+func loginOf(pid int32) (uint32, bool) {
+	text, err := os.ReadFile("/proc/" + strconv.Itoa(int(pid)) + "/loginuid")
 	if err != nil {
 		return 0, false
 	}
 	n, err := strconv.ParseUint(strings.TrimSpace(string(text)), 10, 32)
-	return n, err == nil
+	return uint32(n), err == nil //nolint:gosec // ParseUint gives at most 32 bits
 }
 
 // ancestry names the programs that led to pid, the nearest last
@@ -84,7 +86,7 @@ func ancestry(pid int32) string {
 		if n := string(stat[open+1 : end]); n != "sinai" && n != "sudo" {
 			names = append([]string{strings.ToValidUTF8(n, "?")}, names...)
 		}
-		parent, err := strconv.Atoi(fields[1])
+		parent, err := strconv.ParseInt(fields[1], 10, 32)
 		if err != nil || parent <= 1 {
 			break
 		}

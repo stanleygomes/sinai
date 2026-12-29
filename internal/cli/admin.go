@@ -306,33 +306,42 @@ func sshAdd(ctx context.Context, c *Call) error {
 		return domain.Errorf(domain.Denied, "nothing was saved")
 	}
 	p.HostKey = strings.TrimSpace(found.Key)
-	in := wire.SSHSave{Profile: p}
-	ask := c.passwords()
-	if path := c.flag("key"); path != "" {
-		key, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		in.Profile.Auth, in.Secret = domain.SSHKey, string(key)
-		if locked(in.Secret) || c.has("password-stdin") {
-			pass, err := ask.ask("Passphrase of the key: ")
-			if err != nil {
-				return err
-			}
-			in.Passphrase = *pass
-		}
-	} else {
-		pass, err := ask.ask("Password: ")
-		if err != nil {
-			return err
-		}
-		in.Secret = *pass
+	in, err := c.sshLogin(p)
+	if err != nil {
+		return err
 	}
 	if _, err := client.Call[wire.Empty](ctx, c.admin(), wire.PathAdminSSHSave, in); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintf(c.Out, "%s saved. Use it with: sudo sinai connections add NAME --ssh %s\n", p.Name, p.Name)
 	return err
+}
+
+// sshLogin reads the private key, or asks for the password.
+func (c *Call) sshLogin(p domain.SSHProfile) (wire.SSHSave, error) {
+	in, ask := wire.SSHSave{Profile: p}, c.passwords()
+	path := c.flag("key")
+	if path == "" {
+		pass, err := ask.ask("Password: ")
+		if err != nil {
+			return in, err
+		}
+		in.Secret = *pass
+		return in, nil
+	}
+	key, err := os.ReadFile(path)
+	if err != nil {
+		return in, err
+	}
+	in.Profile.Auth, in.Secret = domain.SSHKey, string(key)
+	if locked(in.Secret) || c.has("password-stdin") {
+		pass, err := ask.ask("Passphrase of the key: ")
+		if err != nil {
+			return in, err
+		}
+		in.Passphrase = *pass
+	}
+	return in, nil
 }
 
 func sshRemove(ctx context.Context, c *Call) error {
