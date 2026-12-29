@@ -34,7 +34,10 @@ func history(ctx context.Context, c *Call) error {
 	case c.has("full"):
 		show = c.full
 	case c.Width > 0:
-		show, closing = c.timeline, "\n"
+		show = c.timeline
+	}
+	if c.Width > 0 && c.flag("format") != "json" {
+		closing = "\n"
 	}
 	for {
 		found, err := client.Call[events](ctx, c.admin(), wire.PathAdminLog, f)

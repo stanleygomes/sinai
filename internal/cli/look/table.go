@@ -18,20 +18,18 @@ const narrow = 10
 // Table draws rows in a box as wide as the terminal at most. When that would
 // leave the columns unreadable, each row becomes a list of its fields.
 func Table(header []string, rows [][]string, right map[int]bool, width int) string {
-	natural, least := 1, 1
-	for i, h := range header {
-		w := lipgloss.Width(h)
-		for _, r := range rows {
-			w = max(w, lipgloss.Width(r[i]))
-		}
-		natural += w + 2
-		least += min(w, narrow) + 2
-	}
-	room := width - 2*margin
-	if least > room {
+	widths, ok := fit(header, rows, width-2*margin)
+	if !ok {
 		return records(header, rows, width)
 	}
-	t := table.New().Border(lipgloss.RoundedBorder()).BorderStyle(dim).Headers(header...).Rows(rows...).Wrap(false).BorderColumn(false).
+	cut := make([][]string, len(rows))
+	for n, r := range rows {
+		cut[n] = make([]string, len(r))
+		for i, cell := range r {
+			cut[n][i] = Cut(cell, widths[i])
+		}
+	}
+	t := table.New().Border(lipgloss.RoundedBorder()).BorderStyle(dim).Headers(header...).Rows(cut...).Wrap(false).BorderColumn(false).
 		StyleFunc(func(row, col int) lipgloss.Style {
 			s := lipgloss.NewStyle().Padding(0, 1)
 			if right[col] {
@@ -42,10 +40,33 @@ func Table(header []string, rows [][]string, right map[int]bool, width int) stri
 			}
 			return s
 		})
-	if natural > room {
-		t = t.Width(room)
-	}
 	return lipgloss.NewStyle().MarginLeft(margin).Render(t.String()) + "\n"
+}
+
+// fit gives the width of each column. Only the widest ones shrink, so that
+// a long text does not cost the short values beside it.
+func fit(header []string, rows [][]string, room int) ([]int, bool) {
+	widths, total := make([]int, len(header)), 2
+	for i, h := range header {
+		widths[i] = lipgloss.Width(h)
+		for _, r := range rows {
+			widths[i] = max(widths[i], lipgloss.Width(r[i]))
+		}
+		total += widths[i] + 2
+	}
+	for ; total > room; total-- {
+		widest := 0
+		for i, w := range widths {
+			if w > widths[widest] {
+				widest = i
+			}
+		}
+		if widths[widest] <= max(narrow, lipgloss.Width(header[widest])) {
+			return nil, false
+		}
+		widths[widest]--
+	}
+	return widths, true
 }
 
 func records(header []string, rows [][]string, width int) string {

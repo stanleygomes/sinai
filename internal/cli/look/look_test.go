@@ -45,8 +45,12 @@ func TestTableFits(t *testing.T) {
 			}
 		}
 	}
-	if out := ansi.Strip(Table(header, rows, nil, 40)); !strings.Contains(out, "── 2 ─") {
-		t.Errorf("a narrow terminal gets one row after another:\n%s", out)
+	wide := make([]string, 8)
+	for i := range wide {
+		wide[i] = "a long value"
+	}
+	if out := ansi.Strip(Table(wide, [][]string{wide, wide}, nil, 40)); !strings.Contains(out, "── 2 ─") {
+		t.Errorf("what does not fit goes one row after another:\n%s", out)
 	}
 }
 
