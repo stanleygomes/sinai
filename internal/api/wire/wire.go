@@ -158,6 +158,7 @@ type Save struct {
 type Saved struct {
 	Connection    domain.Connection `json:"connection"`
 	NeedsPassword bool              `json:"needs_password"`
+	Exposed       bool              `json:"exposed"`
 }
 
 // Tested is how a login went.

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // Private is the mode of every file Sinai writes.
@@ -92,4 +93,17 @@ func Append(path string) (*os.File, error) {
 		return nil, errors.Join(err, f.Close())
 	}
 	return f, nil
+}
+
+// Lock takes a file for this process until it ends or unlock is called. It
+// fails at once when another process has it.
+func Lock(path string) (unlock func(), err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, Private)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil { //nolint:gosec // a file descriptor is small
+		return nil, errors.Join(fmt.Errorf("another Sinai service uses %s", filepath.Dir(path)), f.Close())
+	}
+	return func() { _ = f.Close() }, nil
 }

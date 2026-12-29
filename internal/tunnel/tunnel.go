@@ -165,9 +165,11 @@ func (t *Tunnel) Close() error {
 }
 
 // HostKey asks a server for its key, without logging in. A person compares
-// the fingerprint before it is saved.
+// the fingerprint before it is saved, so it is the one that ssh shows: ed25519
+// when the server has it.
 func HostKey(ctx context.Context, host string, port int) (key, fingerprint string, err error) {
-	config := &ssh.ClientConfig{User: "sinai", Timeout: patience, HostKeyCallback: func(_ string, _ net.Addr, k ssh.PublicKey) error {
+	order := []string{ssh.KeyAlgoED25519, ssh.KeyAlgoECDSA256, ssh.KeyAlgoECDSA384, ssh.KeyAlgoECDSA521, ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256}
+	config := &ssh.ClientConfig{User: "sinai", Timeout: patience, HostKeyAlgorithms: order, HostKeyCallback: func(_ string, _ net.Addr, k ssh.PublicKey) error {
 		key, fingerprint = string(ssh.MarshalAuthorizedKey(k)), ssh.FingerprintSHA256(k)
 		return errors.New("only looking")
 	}}

@@ -92,6 +92,11 @@ func TestOutput(t *testing.T) {
 func TestServiceComesBack(t *testing.T) {
 	s, _ := shop(t)
 	s.Want(5, "", "execute", "shop", "delete from customers where id = 1")
+	second := s.Want(1, "", "serve", "--data", s.Dir+"/data", "--log", s.Dir+"/log", "--run", s.Dir+"/run", "--admin", s.User)
+	if !strings.Contains(second.Err, "another Sinai service") {
+		t.Errorf("a second service: %s", second.Err)
+	}
+	s.Want(0, "", "connections") // and the first one still answers
 	s.Stop()
 	s.Want(8, "", "connections")
 	s.Start()

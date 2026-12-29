@@ -96,6 +96,7 @@ func add(ctx context.Context, c *Call) error {
 		return err
 	}
 	fmt.Fprintf(c.Out, "%s saved (%s, %s).\n", saved.Connection.Name, saved.Connection.Kind, saved.Connection.Environment)
+	c.exposed(saved)
 	if err := c.try(ctx, in.Name); err != nil {
 		return err
 	}
@@ -135,7 +136,14 @@ func edit(ctx context.Context, c *Call) error {
 		}
 	}
 	fmt.Fprintf(c.Out, "%s saved.\n", in.Name)
+	c.exposed(saved)
 	return c.try(ctx, in.Name)
+}
+
+func (c *Call) exposed(s wire.Saved) {
+	if s.Exposed {
+		fmt.Fprintln(c.Out, "Warning: without TLS, if this database is down, a program that takes its port can get the password. Use --tls verify when the server has a certificate.")
+	}
 }
 
 func test(ctx context.Context, c *Call) error { return c.try(ctx, c.args[0]) }

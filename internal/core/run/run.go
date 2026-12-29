@@ -4,6 +4,7 @@
 package run
 
 import (
+	"cmp"
 	"context"
 	"sync"
 	"time"
@@ -263,12 +264,12 @@ func (s *Service) read(ctx context.Context, c *call, sink counted) error {
 }
 
 func notRead(worst domain.Statement) error {
-	why := ""
-	if worst.Reason != "" {
-		why = ": " + worst.Reason
-	}
 	if worst.Class == domain.ClassForbidden {
-		return domain.Errorf(domain.Denied, "refused%s", why)
+		return domain.Errorf(domain.Denied, "refused: %s", cmp.Or(worst.Reason, "Sinai never runs this"))
 	}
-	return domain.Errorf(domain.Denied, "query only reads, and this is %q%s; to change data use execute", worst.Class, why)
+	why := worst.Class.String()
+	if worst.Reason != "" {
+		why += ", " + worst.Reason
+	}
+	return domain.Errorf(domain.Denied, "query only reads, and this does more (%s); to change data, use execute", why)
 }

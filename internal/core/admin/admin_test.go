@@ -40,6 +40,7 @@ func (engines) Kind(name string) (domain.Kind, int, bool, error) {
 	return "", 0, false, domain.Errorf(domain.Invalid, "unknown engine %q", name)
 }
 func (engines) Try(context.Context, domain.Connection) (bool, error) { return false, nil }
+func (engines) Exposed(domain.Connection) bool                       { return false }
 func (engines) Forget(string)                                        {}
 
 type diary struct{ events []core.Event }

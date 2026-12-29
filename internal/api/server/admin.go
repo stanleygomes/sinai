@@ -53,7 +53,7 @@ func connections(mux *http.ServeMux, a *admin.Service) {
 		saved, err := a.Save(who, admin.Edit{
 			Name: in.Name, New: in.New, Fields: in.Fields, Password: secret(in.Password), WritePassword: secret(in.WritePassword),
 		})
-		return wire.Saved{Connection: saved.Connection, NeedsPassword: saved.NeedsPassword}, err
+		return wire.Saved{Connection: saved.Connection, NeedsPassword: saved.NeedsPassword, Exposed: saved.Exposed}, err
 	})
 	route(mux, wire.PathAdminRemove, func(_ context.Context, who core.Caller, in wire.About) (wire.Empty, error) {
 		return wire.Empty{}, a.Remove(who, in.Connection)

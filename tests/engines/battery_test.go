@@ -258,7 +258,13 @@ func (f fixture) service(t *testing.T) {
 			flags = append(flags, "--host", "localhost", "--port", fmt.Sprint(f.conn.Port), "--user", f.reader, "--write-user", f.writer, "--password-stdin")
 			input = readerPassword + "\n" + writerPassword + "\n"
 		}
-		s.Want(0, input, flags...)
+		out := s.Want(0, input, flags...).Out
+		if strings.Contains(out, "takes its port") != f.engine.Spec().PlainLogin {
+			t.Errorf("the warning about a fake server is wrong: %s", out)
+		}
+		if strings.Contains(out, "can also write") {
+			t.Errorf("the reader looks like a writer: %s", out)
+		}
 	}
 	add("shop", "production")
 	add("lab", "development")

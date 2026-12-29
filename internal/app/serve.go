@@ -34,6 +34,11 @@ func Serve(ctx context.Context, p Places) error {
 	if err := disk.Folder(p.Data); err != nil {
 		return err
 	}
+	unlock, err := disk.Lock(filepath.Join(p.Data, "lock"))
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	files := store.Store{Dir: p.Data}
 	log, err := audit.Open(p.Log)
 	if err != nil {

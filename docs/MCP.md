@@ -270,7 +270,7 @@ Where a pending change stands, and its result once it ran. With wait_seconds, wa
 A call that fails comes back with `isError` and one sentence that says what to do. Nothing in it shows a password, a host or a login.
 
 ```text
-query only reads, and this is "destructive": no WHERE: it takes every row; to change data use execute
+query only reads, and this does more (destructive, no WHERE: it takes every row); to change data, use execute
 SQL logic error: no such column: nope (1)
 no connection called "payroll" that you can use (see: sinai connections)
 ```

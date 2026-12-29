@@ -31,6 +31,9 @@ type Engines interface {
 	Kind(name string) (kind domain.Kind, port int, file bool, err error)
 	// Try logs in. canWrite tells whether the reading login could write.
 	Try(ctx context.Context, c domain.Connection) (canWrite bool, err error)
+	// Exposed tells that whoever takes the port of this server gets the
+	// password.
+	Exposed(c domain.Connection) bool
 	// Forget drops the open logins of a connection.
 	Forget(name string)
 }
@@ -83,6 +86,8 @@ type Saved struct {
 	Connection domain.Connection
 	// NeedsPassword: the server changed, so the saved password was dropped.
 	NeedsPassword bool
+	// Exposed: whoever takes the port of this server gets the password.
+	Exposed bool
 }
 
 // Save creates or changes a connection.
@@ -94,8 +99,14 @@ func (s *Service) Save(who core.Caller, e Edit) (Saved, error) {
 	}
 	var changes []string
 	for _, k := range slices.Sorted(maps.Keys(e.Fields)) {
-		if k == "ca" || k == "url" {
-			changes = append(changes, k+" changed")
+		switch k {
+		case "ca":
+			changes = append(changes, "ca changed")
+			continue
+		case "url": // one with a password was refused, but it is logged too
+			if u, err := url.Parse(e.Fields[k]); err == nil && u.User.String() == u.User.Username() {
+				changes = append(changes, "url="+u.Redacted())
+			}
 			continue
 		}
 		changes = append(changes, k+"="+e.Fields[k])
@@ -145,7 +156,7 @@ func (s *Service) save(e Edit) (Saved, error) {
 		}
 	}
 	c, err = s.Catalog.Connection(c.Name)
-	return Saved{Connection: c, NeedsPassword: c.User != "" && !s.Secrets.Has(ReadSecret(c.Name), to)}, err
+	return Saved{Connection: c, NeedsPassword: c.User != "" && !s.Secrets.Has(ReadSecret(c.Name), to), Exposed: s.Engines.Exposed(c)}, err
 }
 
 func (s *Service) destination(c domain.Connection) (string, error) {

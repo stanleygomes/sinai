@@ -98,6 +98,13 @@ func (*databases) Kind(name string) (domain.Kind, int, bool, error) {
 	return "", 0, false, err
 }
 
+// Exposed: without TLS or SSH, some servers get the password itself, or
+// enough to find it.
+func (*databases) Exposed(c domain.Connection) bool {
+	e, err := find(c.Kind)
+	return err == nil && e.Spec().PlainLogin && c.User != "" && c.TLS == domain.TLSOff && c.SSH == ""
+}
+
 // Classify asks the engine what a text does.
 func (*databases) Classify(kind domain.Kind, text string) ([]domain.Statement, error) {
 	e, err := find(kind)
