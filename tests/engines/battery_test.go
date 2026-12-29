@@ -43,6 +43,12 @@ type fixture struct {
 	drop                string
 	// slow takes over ten seconds; empty when the engine has none.
 	slow string
+	// admin runs a statement as the administrator of the server; running
+	// counts the slow reads there, and kick closes the logins of Sinai.
+	admin         func(statement string) string
+	running, kick string
+	// kinds reads cells that are easy to get wrong, and kindRows is them.
+	kinds, kindRows string
 	// noBatch: several statements do not run together.
 	noBatch bool
 	// oneUser: the reader of the engine has no limit of its own.
@@ -115,6 +121,11 @@ func (f fixture) reads(t *testing.T) {
 	}
 	if r := read(t, s, f.all, 2); len(r.Rows) != 2 || !r.Truncated {
 		t.Errorf("a limit of 2 gave %d rows, truncated %v", len(r.Rows), r.Truncated)
+	}
+	if f.kinds != "" {
+		if got := asJSON(t, read(t, s, f.kinds, 10).Rows); got != f.kindRows {
+			t.Errorf("kinds\n got %s\nwant %s", got, f.kindRows)
+		}
 	}
 	everything, err := s.Everything(context.Background(), f.table)
 	if err != nil {
@@ -195,6 +206,22 @@ func (f fixture) attacked(t *testing.T) {
 	}
 }
 
+// stopped: a read that was given up does not go on in the server.
+func (f fixture) stopped(t *testing.T) {
+	if f.running == "" {
+		return
+	}
+	left := ""
+	for range 20 {
+		words := strings.Fields(f.admin(f.running))
+		if left = words[len(words)-1]; left == "0" {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	t.Errorf("the slow read still runs in the server: %q", left)
+}
+
 func (f fixture) errors(t *testing.T) {
 	s := f.open(t, f.reader, readerPassword, true)
 	err := s.Read(context.Background(), f.bad, &engine.Keeper{Limit: 10})
@@ -210,6 +237,21 @@ func (f fixture) errors(t *testing.T) {
 			t.Errorf("a slow read gave %v after %s", err, time.Since(start))
 		}
 		read(t, s, f.all, 10) // and the session still works
+		f.stopped(t)
+	}
+	if f.kick != "" {
+		time.Sleep(1200 * time.Millisecond) // the driver checks a login only after a second
+		f.admin(f.kick)
+		read(t, s, f.all, 10) // as after a restart of the server
+		f.admin(f.kick)
+		w := f.open(t, f.writer, writerPassword, false)
+		f.admin(f.kick)
+		if _, err := w.Write(context.Background(), []string{f.update}, 10); err != nil {
+			t.Errorf("a write after the server closed the logins: %v", err)
+		}
+		if _, err := w.Write(context.Background(), []string{strings.ReplaceAll(f.update, "Porto", "Faro")}, 10); err != nil {
+			t.Error(err)
+		}
 	}
 	if f.engine.Spec().File {
 		return

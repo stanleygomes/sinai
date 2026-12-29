@@ -54,6 +54,11 @@ grant select on all tables in schema public to reader;
 alter table customers owner to writer; alter table orders owner to writer;`, psql...)
 	f := sql("postgres", c.Port)
 	f.engine, f.slow = postgres.Engine{}, "select pg_sleep(20)"
+	f.kinds = "select time '12:03:04', interval '1 day 02:03:04', timestamp '2024-02-29 10:00:00', date '2024-02-29', 'NaN'::float8, array[1, null]"
+	f.kindRows = `[["12:03:04","1 day 02:03:04","2024-02-29T10:00:00","2024-02-29","NaN","{1,NULL}"]]`
+	f.admin = func(q string) string { return c.Must(q, append(psql, "-qAt")...) }
+	f.running = "select count(*) from pg_stat_activity where state = 'active' and query = 'select pg_sleep(20)'"
+	f.kick = "select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'sinai'"
 	f.attacks = []string{
 		"select sneaky()", "with x as (insert into customers values (8, 'x', 'x', 0) returning id) select * from x",
 		"select 1; commit; drop table orders", "select 1 into t2", "copy customers to '/tmp/x'",
@@ -77,6 +82,10 @@ create user reader identified by '`+readerPassword+`'; create user writer identi
 grant select, show view on shop.* to reader; grant all on shop.* to writer; grant execute on shop.* to reader;`, shell...)
 	f := sql(kind, c.Port)
 	f.engine, f.slow = mysql.Engine{MariaDB: kind == "mariadb"}, "select sleep(20)"
+	f.kinds = "select cast('12:03:04' as time), timestamp '2024-02-29 10:00:00', date '2024-02-29', cast(18446744073709551615 as unsigned), x'00ff'"
+	f.kindRows = `[["12:03:04","2024-02-29 10:00:00","2024-02-29","18446744073709551615","0x00ff"]]`
+	f.admin = func(q string) string { return c.Must(q, append(shell, "-N")...) }
+	f.running = "select count(*) from information_schema.processlist where info = 'select sleep(20)'"
 	f.attacks = []string{
 		"select sneaky()", "select 1; drop table orders", "select * from customers into outfile '/tmp/x'",
 		"select /*! 1 into outfile '/tmp/x' */", "select load_file('/etc/passwd')", "select 'a\\'; drop table orders; -- '; delete from orders",
@@ -125,7 +134,10 @@ db.getSiblingDB('admin').createUser({user: 'writer', pwd: '`+writerPassword+`', 
 		reader: "reader", writer: "writer", table: "customers",
 		all: "db.customers.find({}).sort({_id: 1})", one: "db.customers.distinct('city', {_id: 2})",
 		insert: "db.customers.insertOne({_id: 9, name: 'New'})", update: "db.customers.updateOne({_id: 2}, {$set: {city: 'Porto'}})",
-		drop: "db.orders.drop()", bad: "db.customers.find({a: {$nothing: 1}})",
+		slow:    "db.customers.aggregate([{$project: {a: {$range: [0, 1000000]}}}, {$unwind: '$a'}, {$project: {b: {$range: [0, 1000]}}}, {$unwind: '$b'}, {$count: 'n'}])",
+		admin:   func(q string) string { return c.Must("", "mongosh", "--quiet", "--eval", q) },
+		running: "db.getSiblingDB('admin').aggregate([{$currentOp: {}}, {$match: {ns: 'shop.customers', active: true}}]).toArray().length",
+		drop:    "db.orders.drop()", bad: "db.customers.find({a: {$nothing: 1}})",
 		rows: `[[{"_id":1,"name":"Ana","city":"Lisbon","balance":{"$numberDecimal":"1234.50"}}],[{"_id":2,"name":"José","city":"Faro","balance":{"$numberDecimal":"0.10"}}],[{"_id":3,"name":"Zoë","city":null,"balance":{"$numberDecimal":"-7.00"}}]]`,
 		attacks: []string{
 			"db.customers.aggregate([{$out: 'copy'}])", "db.customers.aggregate([{$merge: {into: 'orders'}}])",

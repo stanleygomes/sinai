@@ -48,6 +48,10 @@ go
 	f := sql("sqlserver", c.Port)
 	f.engine = sqlserver.Engine{}
 	f.slow = "select count_big(*) from sys.all_objects a, sys.all_objects b, sys.all_objects c, sys.all_objects d"
+	f.kinds = "select cast('12:03:04.5' as time), cast('2024-02-29 23:59:59 +03:00' as datetimeoffset), cast('2024-02-29 10:00:00' as datetime2), cast('2024-02-29' as date), cast(12.3456 as money)"
+	f.kindRows = `[["12:03:04.5","2024-02-29T23:59:59+03:00","2024-02-29T10:00:00","2024-02-29","12.3456"]]`
+	f.admin = func(q string) string { return c.Must(q, append(sqlcmd, "-h", "-1", "-W")...) }
+	f.running = "set nocount on; select count(*) from sys.dm_exec_requests r join sys.dm_exec_sessions s on s.session_id = r.session_id where s.login_name = 'reader' and r.status in ('running', 'runnable', 'suspended')"
 	f.attacks = []string{
 		"exec sneaky", "sneaky", "select 1 exec sneaky", "select 1 drop table orders", "select * into copy from customers",
 		"select 1; commit; delete from orders", "exec xp_cmdshell 'id'", "waitfor delay '0:0:1'", "shutdown",
@@ -89,6 +93,12 @@ commit;
 	f.insert = "insert into writer.customers (id, name, city, balance) values (9, 'New', 'Braga', 5)"
 	f.update, f.drop = "update writer.customers set city = 'Porto' where id = 2", "drop table writer.orders"
 	f.slow = "select count(*) from all_objects a, all_objects b, all_objects c"
+	f.kinds = "select interval '1 02:03:04' day to second, timestamp '2024-02-29 23:59:59 +03:00', timestamp '2024-02-29 10:00:00', date '2024-02-29' from dual"
+	f.kindRows = `[["(an interval: read it with TO_CHAR)","2024-02-29T23:59:59+03:00","2024-02-29T10:00:00","2024-02-29"]]`
+	f.admin = func(q string) string {
+		return c.Must("set heading off feedback off pagesize 0\n"+q+";\n", "sqlplus", "-s", "/", "as", "sysdba")
+	}
+	f.running = "select count(*) from v$session where username = 'READER' and status = 'ACTIVE'"
 	f.attacks = []string{
 		"select sneaky() from dual", "begin delete from orders; end;", "select 1 from dual; delete from orders",
 		"select * from orders for update", "with function f return number as begin return sneaky(); end; select f from dual",
