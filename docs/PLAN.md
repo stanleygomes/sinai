@@ -280,7 +280,7 @@ ar junto com a primeira versão instalável em Go.
 
 Feita em 2026-12-29. O repo Rust virou `sinai-rust` e avisa no README dele.
 
-Este sai como `sinai` a partir de `v0.1.0`, e não `v2.0.0-alpha.1`: o app
+Este sai como `sinai` a partir de `v0.1.0-alpha.1`, e não `v2.0.0-alpha.1`: o app
 antigo instalado ainda procura versões aqui e só aceita número maior que o
 dele (`1.0.0-alpha.3`). Antes de passar disso, conferir quem ainda o usa.
 

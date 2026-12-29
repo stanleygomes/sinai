@@ -47,7 +47,8 @@ var allowed = []struct {
 	{"api/wire", []string{"domain"}, nil},
 	{"api/client", []string{"api/wire", "domain"}, nil},
 	{"api/server", []string{"api/wire", "audit", "core", "domain", "system", "tunnel"}, nil},
-	{"cli", []string{"api/client", "api/wire", "audit", "core", "domain", "kit/"}, []string{"golang.org/x/crypto/ssh"}},
+	{"cli/look", []string{"kit/"}, []string{"charm.land/lipgloss/v2", "github.com/charmbracelet/colorprofile"}},
+	{"cli", []string{"api/client", "api/wire", "audit", "cli/look", "core", "domain", "kit/"}, []string{"golang.org/x/crypto/ssh"}},
 	{"mcp", []string{"api/client", "api/wire", "domain"}, []string{"github.com/modelcontextprotocol/go-sdk"}},
 	{"app", []string{""}, []string{"golang.org/x/term"}},
 }

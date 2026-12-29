@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
+	"time"
 
 	"github.com/stanleygomes/sinai/internal/api/client"
+	"github.com/stanleygomes/sinai/internal/cli/look"
 	"github.com/stanleygomes/sinai/internal/domain"
-	"github.com/stanleygomes/sinai/internal/kit/escape"
 )
 
 // The exit codes. They do not change between versions.
@@ -82,23 +82,32 @@ func Run(ctx context.Context, env Environment, args []string) int {
 	}
 	command, rest, found := find(args)
 	if !found {
-		fmt.Fprintf(env.Err, "sinai: unknown command %q (see: sinai help)\n", escape.Visible(strings.Join(args[:min(len(args), 2)], " ")))
+		unknown(env, args)
 		return ExitUsage
 	}
 	if end := slices.Index(append(slices.Clone(rest), "--"), "--"); slices.Contains(rest[:min(end, len(rest))], "--help") || slices.Contains(rest[:min(end, len(rest))], "-h") {
-		fmt.Fprint(env.Out, Help(command))
+		page(env, Help(command))
 		return ExitOK
 	}
 	parsed, flags, err := parse(command, rest)
 	if err == nil {
-		err = command.run(ctx, &Call{Environment: env, command: command, args: parsed, flags: flags})
+		c := &Call{Environment: env, command: command, args: parsed, flags: flags, began: time.Now()}
+		c.watch()
+		defer c.busy.End()
+		err = command.run(ctx, c)
+		c.busy.Stop()
+		env = c.Environment
 	}
 	code := exitOf(err)
 	if err != nil && !errors.Is(err, errPending) {
-		fmt.Fprintf(env.Err, "sinai: %s\n", escape.Visible(err.Error()))
+		complain(env, err)
 	}
 	var wrong usage
 	if errors.As(err, &wrong) {
+		if env.Width > 0 {
+			fmt.Fprint(env.Err, look.Next("usage:", line(command)), look.Next("more: ", "sinai help "+command.Name()))
+			return code
+		}
 		fmt.Fprintf(env.Err, "usage: %s\n(see: sinai help %s)\n", line(command), command.Name())
 	}
 	return code

@@ -1,19 +1,26 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/stanleygomes/sinai/internal/api/wire"
+	"github.com/stanleygomes/sinai/internal/cli/look"
 	"github.com/stanleygomes/sinai/internal/domain"
 	"github.com/stanleygomes/sinai/internal/kit/escape"
 	"github.com/stanleygomes/sinai/internal/kit/text"
 )
 
 const cellWidth = 80
+
+// painted are the columns with words of Sinai, not of a database.
+var painted = []string{"environment", "access", "status", "class"}
 
 func (c *Call) format() (string, error) {
 	f := c.flag("format")
@@ -41,13 +48,20 @@ func (c *Call) list(v any, header []string, lines [][]string) error {
 		_ = w.WriteAll(lines)
 		return w.Error()
 	}
-	for i := range header {
-		header[i] = strings.ToUpper(header[i])
-	}
 	for _, l := range lines {
 		for i := range l {
 			l[i] = text.Cut(escape.Visible(text.OneLine(l[i])), cellWidth)
+			if c.Width > 0 && slices.Contains(painted, header[i]) {
+				l[i] = look.Word(l[i])
+			}
 		}
+	}
+	if c.Width > 0 {
+		_, err = fmt.Fprint(c.Out, look.Table(header, lines, nil, c.Width))
+		return err
+	}
+	for i := range header {
+		header[i] = strings.ToUpper(header[i])
 	}
 	_, err = fmt.Fprint(c.Out, text.Table(header, lines, nil))
 	return err
@@ -91,26 +105,19 @@ func (c *Call) rows(r wire.Rows) error {
 		}
 		return w.end()
 	}
+	if c.Width > 0 && len(r.Columns) == 1 && r.Columns[0].Name == "document" && r.Columns[0].Type == "json" {
+		return c.documents(r)
+	}
 	header, right := make([]string, len(r.Columns)), map[int]bool{}
 	for i, col := range r.Columns {
 		header[i], right[i] = text.Cut(escape.Visible(col.Name), cellWidth), len(r.Rows) > 0
 	}
-	lines := make([][]string, len(r.Rows))
-	for n, row := range r.Rows {
-		lines[n] = make([]string, len(row))
-		for i, cell := range row {
-			value, null := plain(cell)
-			if null {
-				value = "NULL"
-			} else if !strings.ContainsAny(string(cell[:1]), "-0123456789") {
-				right[i] = false
-			}
-			lines[n][i] = value
-			if len(r.Columns) > 1 || len(r.Rows) > 1 {
-				lines[n][i] = text.Cut(text.OneLine(value), cellWidth)
-			}
-			lines[n][i] = escape.Visible(lines[n][i])
+	lines := c.cells(r, right)
+	if c.Width > 0 {
+		if len(lines) > 0 {
+			fmt.Fprint(c.Out, look.Table(header, lines, right, c.Width))
 		}
+		return c.total(r)
 	}
 	more := ""
 	if r.Truncated {
@@ -118,6 +125,66 @@ func (c *Call) rows(r wire.Rows) error {
 	}
 	_, err = fmt.Fprintf(c.Out, "%s%s%s\n", text.Table(header, lines, right), count(len(r.Rows), "row"), more)
 	return err
+}
+
+// cells are the values as text, and tells in right which columns are not
+// numbers.
+func (c *Call) cells(r wire.Rows, right map[int]bool) [][]string {
+	lines := make([][]string, len(r.Rows))
+	alone := len(r.Columns) == 1 && len(r.Rows) == 1 // a single value is shown whole
+	for n, row := range r.Rows {
+		lines[n] = make([]string, len(row))
+		for i, cell := range row {
+			value, null := plain(cell)
+			if null {
+				lines[n][i] = "NULL"
+				if c.Width > 0 {
+					lines[n][i] = look.Dim("NULL")
+				}
+				continue
+			}
+			if !strings.ContainsAny(string(cell[:1]), "-0123456789") {
+				right[i] = false
+			}
+			if !alone {
+				value = text.Cut(text.OneLine(value), cellWidth)
+			}
+			lines[n][i] = escape.Visible(value)
+		}
+	}
+	return lines
+}
+
+// total closes a result: how many rows, and how long it took.
+func (c *Call) total(r wire.Rows) error {
+	out := "  " + look.Bold(count(len(r.Rows), "row"))
+	if r.Truncated {
+		out += ", and there are more"
+	}
+	_, err := fmt.Fprintln(c.Out, out+look.Dim(" · "+c.took()))
+	return err
+}
+
+func (c *Call) took() string {
+	d := time.Since(c.began)
+	if d < time.Second {
+		return fmt.Sprintf("%d ms", d.Milliseconds())
+	}
+	return fmt.Sprintf("%.1f s", d.Seconds())
+}
+
+// documents shows JSON documents one after another.
+func (c *Call) documents(r wire.Rows) error {
+	all := make([]string, len(r.Rows))
+	for i, row := range r.Rows {
+		var b bytes.Buffer
+		if err := json.Indent(&b, row[0], "", "  "); err != nil {
+			return err
+		}
+		all[i] = escape.Visible(b.String())
+	}
+	fmt.Fprint(c.Out, look.Documents(all, c.Width))
+	return c.total(r)
 }
 
 func count[N int | int64](n N, what string) string {
@@ -141,9 +208,9 @@ func (c *Call) results(all []wire.Result) error {
 				return err
 			}
 		case r.Affected != nil:
-			fmt.Fprintf(c.Out, "done, %s\n", count(*r.Affected, "row"))
+			c.done("done, %s", count(*r.Affected, "row"))
 		default:
-			fmt.Fprintln(c.Out, "done")
+			c.done("done")
 		}
 	}
 	return nil

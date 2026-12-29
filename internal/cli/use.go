@@ -11,6 +11,7 @@ import (
 
 	"github.com/stanleygomes/sinai/internal/api/client"
 	"github.com/stanleygomes/sinai/internal/api/wire"
+	"github.com/stanleygomes/sinai/internal/cli/look"
 	"github.com/stanleygomes/sinai/internal/domain"
 	"github.com/stanleygomes/sinai/internal/kit/datetime"
 	"github.com/stanleygomes/sinai/internal/kit/escape"
@@ -43,8 +44,8 @@ func connections(ctx context.Context, c *Call) error {
 		lines[i] = []string{x.Name, x.Engine, x.Database, x.Environment, x.Access}
 	}
 	if len(lines) == 0 && !c.has("format") {
-		_, err := fmt.Fprintln(c.Out, "No connections for you yet. The administrator gives them with: sudo sinai allow USER CONNECTION LEVEL")
-		return err
+		c.next("No connections for you yet. The administrator gives them with:", "sudo sinai allow USER CONNECTION LEVEL")
+		return nil
 	}
 	return c.list(all.Connections, []string{"name", "engine", "database", "environment", "access"}, lines)
 }
@@ -74,6 +75,10 @@ func describe(ctx context.Context, c *Call) error {
 	if err := c.list(t, []string{"column", "type", "key", "null"}, lines); err != nil || c.has("format") && c.flag("format") != "table" {
 		return err
 	}
+	if c.Width > 0 {
+		c.structure(t)
+		return nil
+	}
 	for _, x := range t.Indexes {
 		kind := "index"
 		if x.Unique {
@@ -95,6 +100,29 @@ func describe(ctx context.Context, c *Call) error {
 		fmt.Fprintf(c.Out, "\n%s\n", escape.Visible(t.Note))
 	}
 	return nil
+}
+
+// structure is what describe shows under the columns, painted.
+func (c *Call) structure(t domain.Table) {
+	var all [][2]string
+	list := func(names []string) string { return escape.Visible(strings.Join(names, ", ")) }
+	for _, x := range t.Indexes {
+		kind := "index"
+		if x.Unique {
+			kind = "unique"
+		}
+		all = append(all, [2]string{kind, look.Bold(list(x.Columns)) + look.Dim("  "+escape.Visible(x.Name))})
+	}
+	for _, k := range t.ForeignKeys {
+		all = append(all, [2]string{"link", look.Bold(list(k.Columns)) + " → " + look.Bold(escape.Visible(k.Table)) + " (" + list(k.References) + ")" + look.Dim("  "+escape.Visible(k.Name))})
+	}
+	fmt.Fprint(c.Out, look.Fields(all))
+	if t.Definition != "" {
+		fmt.Fprint(c.Out, "\n", look.Statement(escape.Visible(t.Definition), c.Width, ""))
+	}
+	if t.Note != "" {
+		fmt.Fprint(c.Out, "\n", look.Warn(escape.Visible(t.Note), c.Width))
+	}
 }
 
 // statement takes the text from an argument, or from standard input.
@@ -168,7 +196,11 @@ func (c *Call) number() (int, error) {
 // outcome tells where a request stands, after waiting for it if asked.
 func (c *Call) outcome(ctx context.Context, r wire.Request) error {
 	if c.has("wait") && (r.Status == "pending" || r.Status == "running") {
-		fmt.Fprintf(c.Err, "sinai: request %d waits for approval (sudo sinai approve %d)\n", r.ID, r.ID)
+		if c.Width > 0 {
+			c.await(r)
+		} else {
+			fmt.Fprintf(c.Err, "sinai: request %d waits for approval (sudo sinai approve %d)\n", r.ID, r.ID)
+		}
 		var err error
 		if r, err = c.agent().Wait(ctx, r, 0); err != nil {
 			return err
@@ -189,13 +221,24 @@ func (c *Call) outcome(ctx context.Context, r wire.Request) error {
 	case "failed":
 		return domain.Errorf(domain.Database, "request %d ran and failed: %s", r.ID, r.Error)
 	case "pending", "running":
-		if !quiet {
+		if !quiet && c.Width > 0 {
+			c.await(r)
+			c.busy.Stop()
+		} else if !quiet {
 			fmt.Fprintf(c.Out, "Request %d is %s: nothing changed yet.\nIt %s. A person approves it with: sudo sinai approve %d\nIt expires at %s.\n",
 				r.ID, r.Status, because(r), r.ID, datetime.Local(r.Expires))
 		}
 		return errPending
 	}
 	return domain.Errorf(domain.Denied, "request %d was %s: nothing changed", r.ID, r.Status)
+}
+
+// await shows a change that waits, and how a person decides.
+func (c *Call) await(r wire.Request) {
+	c.request(r, nil)
+	c.warn("Nothing changed yet: it waits for a person.")
+	c.next("Decide it with:", fmt.Sprintf("sudo sinai approve %d", r.ID))
+	c.wait("waiting for a person")
 }
 
 func because(r wire.Request) string {
@@ -263,7 +306,7 @@ func export(ctx context.Context, c *Call) (err error) {
 		err = w.end()
 	}
 	if err == nil && c.has("out") {
-		fmt.Fprintf(c.Out, "%s written to %s\n", count(n, "row"), c.flag("out"))
+		c.done("%s written to %s", count(n, "row"), c.flag("out"))
 	}
 	return err
 }

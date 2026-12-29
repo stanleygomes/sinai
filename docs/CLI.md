@@ -447,12 +447,17 @@ sudo sinai pending
 Read a change, and run it
 
 ```sh
-sudo sinai approve NUMBER
+sudo sinai approve [NUMBER]
 ```
 
 It shows who asked, where, and the whole statement, and runs it only after you type yes. It runs once, exactly as shown.
 
+Without a number, it goes through everything that waits: yes runs, no refuses, Enter leaves it for later.
+
 ```sh
+# Decide everything that waits
+sudo sinai approve
+
 # Look at request 42 and decide
 sudo sinai approve 42
 ```

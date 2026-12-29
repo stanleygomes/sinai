@@ -14,6 +14,7 @@ import (
 
 	"github.com/stanleygomes/sinai/internal/api/client"
 	"github.com/stanleygomes/sinai/internal/api/wire"
+	"github.com/stanleygomes/sinai/internal/cli/look"
 	"github.com/stanleygomes/sinai/internal/domain"
 )
 
@@ -31,6 +32,13 @@ func doctor(ctx context.Context, c *Call) error {
 	}
 	bad := 0
 	for _, f := range all {
+		if c.Width > 0 {
+			if !f.ok {
+				bad++
+			}
+			c.finding(f)
+			continue
+		}
 		mark := "ok  "
 		if !f.ok {
 			mark = "BAD "
@@ -42,10 +50,28 @@ func doctor(ctx context.Context, c *Call) error {
 		}
 	}
 	if bad > 0 {
+		if c.Width > 0 {
+			fmt.Fprintln(c.Out)
+		}
 		return domain.Errorf(domain.Conflict, "%s to solve: until then, an agent running as this user can go around Sinai or trip on it", count(bad, "thing"))
 	}
-	_, err := fmt.Fprintln(c.Out, "\nNothing here lets an agent around Sinai. A hostile program could still imitate sudo to steal your password: for that, run the agent as another user.")
+	if c.Width > 0 {
+		fmt.Fprint(c.Out, "\n", look.Warn(clean, c.Width))
+		return nil
+	}
+	_, err := fmt.Fprintln(c.Out, "\n"+clean)
 	return err
+}
+
+const clean = "Nothing here lets an agent around Sinai. A hostile program could still imitate sudo to steal your password: for that, run the agent as another user."
+
+func (c *Call) finding(f finding) {
+	if f.ok {
+		fmt.Fprint(c.Out, look.Done(f.what))
+		return
+	}
+	fmt.Fprint(c.Out, look.Bad(f.what, c.Width))
+	fmt.Fprint(c.Out, look.Dim("    → "+f.advice), "\n")
 }
 
 // rootInPractice looks for ways of this user to become root with no password.

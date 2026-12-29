@@ -110,7 +110,16 @@ func importOld(ctx context.Context, c *Call) error {
 			}
 		}
 		if why != "" {
+			if c.Width > 0 {
+				c.warn(name + " skipped: " + why)
+				continue
+			}
 			fmt.Fprintf(c.Out, "skipped  %s: %s\n", name, why)
+			continue
+		}
+		if c.Width > 0 {
+			c.done("%s added.", name)
+			c.next("Its password:", "sudo sinai connections edit "+name+" --password")
 			continue
 		}
 		fmt.Fprintf(c.Out, "added    %s (its password: sudo sinai connections edit %s --password)\n", name, name)

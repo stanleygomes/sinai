@@ -15,6 +15,9 @@ dono não lê Go: **qualidade é o que a máquina checa**.
   dependa do cliente se comportar.
 - **Na dúvida, não é leitura.** O que o classificador não conhece pede
   aprovação ou é negado. Não existe `--yes`.
+- **O visual é só para gente.** Cor, tabela e cartão moram em
+  `internal/cli/look` e só aparecem num terminal; programa e agente recebem
+  texto puro. Texto de fora passa por `escape.Visible` antes de ser pintado.
 - **Nada roda sem entrar no histórico.**
 - **Camadas:** a tabela de quem importa quem está em `tests/arch`. Banco novo
   é um pacote em `internal/engine`, uma linha em `engine/all` e passar na

@@ -166,9 +166,9 @@ func administrator() []Command {
 			Examples: [][2]string{{"sudo sinai pending", "What are the agents asking for?"}},
 		},
 		{
-			Path: []string{"approve"}, Args: "NUMBER", Min: 1, Max: 1, Admin: true, Summary: "Read a change, and run it", run: approve,
-			Details:  []string{"It shows who asked, where, and the whole statement, and runs it only after you type yes. It runs once, exactly as shown."},
-			Examples: [][2]string{{"sudo sinai approve 42", "Look at request 42 and decide"}},
+			Path: []string{"approve"}, Args: "[NUMBER]", Max: 1, Admin: true, Summary: "Read a change, and run it", run: approve,
+			Details:  []string{"It shows who asked, where, and the whole statement, and runs it only after you type yes. It runs once, exactly as shown.", "Without a number, it goes through everything that waits: yes runs, no refuses, Enter leaves it for later."},
+			Examples: [][2]string{{"sudo sinai approve", "Decide everything that waits"}, {"sudo sinai approve 42", "Look at request 42 and decide"}},
 		},
 		{
 			Path: []string{"reject"}, Args: "NUMBER", Min: 1, Max: 1, Admin: true, Summary: "Refuse a change", run: reject,

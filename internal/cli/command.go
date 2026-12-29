@@ -3,13 +3,16 @@
 package cli
 
 import (
+	"bufio"
 	"cmp"
 	"context"
 	"io"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/stanleygomes/sinai/internal/api/client"
+	"github.com/stanleygomes/sinai/internal/cli/look"
 )
 
 // Command is one command and its documentation. The help, docs/CLI.md and
@@ -47,6 +50,9 @@ func (c Command) Name() string { return strings.Join(c.Path, " ") }
 type Environment struct {
 	In       io.Reader
 	Out, Err io.Writer
+	// Width is how many columns the terminal has. Zero means that nobody
+	// watches (a program, a file, an agent): the output is plain text.
+	Width int
 	// Run is the folder of the sockets.
 	Run string
 	// Password asks without showing what is typed.
@@ -64,6 +70,10 @@ type Call struct {
 	command Command
 	args    []string
 	flags   map[string][]string
+	busy    *look.Busy
+	answers *bufio.Reader
+	began   time.Time
+	day     string // the last one that the history showed
 }
 
 func (c *Call) flag(name string) string {

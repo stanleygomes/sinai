@@ -3,7 +3,7 @@
 Databases for AI agents. The agent queries, a person decides what changes,
 and nobody sees a password.
 
-![An agent reads, is refused, and asks for a change](docs/images/terminal.png)
+![Three commands: list the databases, read, and ask for a change that waits](docs/images/terminal.png)
 
 Sinai is a small Linux service that keeps your connections. Agents reach it
 through [MCP](docs/MCP.md) or the [command line](docs/CLI.md), and both obey
@@ -18,6 +18,9 @@ the same rules, because the rules live in the service.
 - **Everything is written down**, refusals included.
 
 PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SQLite, MongoDB and Redis.
+
+> [!NOTE]
+> Alpha. Expect rough edges, and please report them.
 
 ## Install
 
@@ -42,7 +45,7 @@ sinai doctor                                     # as ana: can the agent go arou
 
 ```sh
 sudo sinai pending          # what waits for you
-sudo sinai approve 5        # shows who, where and the whole statement
+sudo sinai approve          # one by one: who, where and the whole statement
 sudo sinai log --follow     # watch the agents work
 ```
 

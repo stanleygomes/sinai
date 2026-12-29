@@ -12,6 +12,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/stanleygomes/sinai/internal/cli"
+	"github.com/stanleygomes/sinai/internal/cli/look"
 	"github.com/stanleygomes/sinai/internal/mcp"
 	"github.com/stanleygomes/sinai/internal/system"
 )
@@ -28,7 +29,7 @@ func Main(version string, args []string) int {
 	if run == "" {
 		run = "/run/sinai"
 	}
-	return cli.Run(ctx, cli.Environment{
+	env := cli.Environment{
 		In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Run: run, Version: version, Password: password,
 		Serve: func(ctx context.Context, data, log, run, admin string) error {
 			uid, _, err := system.UserID(admin)
@@ -44,7 +45,25 @@ func Main(version string, args []string) int {
 			}
 			return err
 		},
-	}, args)
+	}
+	if env.Width = columns(); env.Width > 0 {
+		env.Out, env.Err = look.Writer(os.Stdout, os.Environ()), look.Writer(os.Stderr, os.Environ())
+	}
+	return cli.Run(ctx, env, args)
+}
+
+// columns is the width of the terminal, or zero when a program reads what
+// is printed.
+func columns() int {
+	out, errs := int(os.Stdout.Fd()), int(os.Stderr.Fd()) //nolint:gosec // a file descriptor is small
+	if !term.IsTerminal(out) || !term.IsTerminal(errs) || os.Getenv("TERM") == "dumb" {
+		return 0
+	}
+	width, _, err := term.GetSize(out)
+	if err != nil || width <= 0 {
+		return 80
+	}
+	return max(width, 40)
 }
 
 // password asks on the terminal itself, even when the input is a pipe.

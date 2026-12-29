@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/stanleygomes/sinai/internal/cli/look"
 	"github.com/stanleygomes/sinai/internal/kit/text"
 )
 
@@ -133,16 +134,21 @@ func Markdown() string {
 func help(_ context.Context, c *Call) error {
 	switch {
 	case len(c.args) == 0:
-		_, err := fmt.Fprint(c.Out, Overview())
-		return err
+		if c.Width > 0 {
+			_, all, _ := strings.Cut(Overview(), "\n")
+			fmt.Fprint(c.Out, look.Banner(c.Version, about, c.Width), look.Page(all), "\n")
+			return nil
+		}
+		page(c.Environment, Overview())
+		return nil
 	case c.args[0] == "exit-codes":
-		_, err := fmt.Fprint(c.Out, exitHelp())
-		return err
+		page(c.Environment, exitHelp())
+		return nil
 	}
 	command, rest, found := find(c.args)
 	if found && len(rest) == 0 {
-		_, err := fmt.Fprint(c.Out, Help(command))
-		return err
+		page(c.Environment, Help(command))
+		return nil
 	}
 	return usage{fmt.Sprintf("no command called %q", strings.Join(c.args, " "))}
 }
