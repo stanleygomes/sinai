@@ -29,9 +29,17 @@ else
   esac
   from=$(mktemp -d)
   program=$from/sinai
-  base="https://github.com/$repo/releases/latest/download"
+  # The last final version or, while there is none, the newest one.
+  tag=${SINAI_VERSION:-$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest")}
+  tag=${tag##*/}
+  case $tag in
+    v*) ;;
+    *) tag=$(curl -fsSL "https://api.github.com/repos/$repo/releases?per_page=1" | sed -n 's/.*"tag_name": *"\(v[^"]*\)".*/\1/p' | head -n 1) ;;
+  esac
+  case $tag in v[0-9]*) ;; *) die "no version was published yet" ;; esac
+  base="https://github.com/$repo/releases/download/$tag"
   file="sinai-linux-$arch.tar.gz"
-  say "Downloading $file"
+  say "Downloading Sinai $tag"
   curl -fsSL --proto '=https' -o "$from/$file" "$base/$file"
   curl -fsSL --proto '=https' -o "$from/SHA256SUMS" "$base/SHA256SUMS"
   (cd "$from" && grep " $file\$" SHA256SUMS | sha256sum -c --quiet -) || die "the download does not match its checksum"
