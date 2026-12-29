@@ -2,7 +2,7 @@
 
 > 2026-12-29. Acesso a bancos de dados para agentes de IA, sem que eles vejam
 > senha nem executem o que não foi liberado. CLI e MCP, sem janela.
-> Pasta provisória `sinai-go`; o nome final é `sinai` (§ 12).
+> Nasceu na pasta `sinai-go`; o app Rust virou `sinai-rust` (§ 12).
 
 ## 1. Regras que não se negociam
 
@@ -278,10 +278,11 @@ ar junto com a primeira versão instalável em Go.
 
 ## 12. Troca dos nomes
 
-1. Publicar uma última versão Rust que se atualize pelo repo `sinai-rust`.
-   Sem isso, quem tem a atual buscaria atualização no repo Go.
-2. Renomear `sinai` para `sinai-rust` e avisar no README dele.
-3. Publicar este como `sinai`, com versões a partir de `v2.0.0-alpha.1`.
+Feita em 2026-12-29. O repo Rust virou `sinai-rust` e avisa no README dele.
+
+Este sai como `sinai` a partir de `v0.1.0`, e não `v2.0.0-alpha.1`: o app
+antigo instalado ainda procura versões aqui e só aceita número maior que o
+dele (`1.0.0-alpha.3`). Antes de passar disso, conferir quem ainda o usa.
 
 Os dois instalam o comando `sinai`: o instalador avisa se achar o antigo em
 `~/.local/bin`, que viria antes no `PATH`.
