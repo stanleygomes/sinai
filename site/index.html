@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sinai: databases for AI agents</title>
+    <meta
+      name="description"
+      content="Give your AI agent the database, not the password. It reads what you allow, asks before it changes anything, and everything is written down. MCP and CLI for eight databases."
+    />
+    <meta property="og:title" content="Sinai: databases for AI agents" />
+    <meta property="og:description" content="Give your AI agent the database, not the password." />
+    <meta property="og:image" content="https://sinai-client.vercel.app/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <script>
+      // Antes da pintura: evita piscar o tema errado.
+      (() => {
+        let t = null;
+        try { t = localStorage.getItem("theme"); } catch {}
+        t ??= matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
