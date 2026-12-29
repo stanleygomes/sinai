@@ -1,6 +1,7 @@
 package sqldb
 
 import (
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -13,14 +14,13 @@ import (
 )
 
 // cell turns a value of a driver into one of the types of [domain.Rows].
-func (s *Session) cell(typeName string, v any) any {
-	typeName = strings.ToUpper(typeName)
+func (s *Session) cell(column *sql.ColumnType, v any) any {
 	if s.f.Cell != nil {
-		if out, ok := s.f.Cell(typeName, v); ok {
+		if out, ok := s.f.Cell(column, v); ok {
 			return out
 		}
 	}
-	return Plain(typeName, v)
+	return Plain(strings.ToUpper(column.DatabaseTypeName()), v)
 }
 
 // Plain is the common conversion. Decimals and dates stay text, so nothing

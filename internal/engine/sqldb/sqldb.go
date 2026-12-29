@@ -9,6 +9,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -34,7 +35,7 @@ type Flavor struct {
 	Quote func(string) string
 	Fold  func(string) string
 	// Cell converts a value the common rules do not know; nil when none.
-	Cell func(typeName string, v any) (any, bool)
+	Cell func(column *sql.ColumnType, v any) (any, bool)
 	// Error rewrites an error of the driver; nil keeps it.
 	Error func(error) error
 	// Self asks for the number of the connection, and Kill is the statement
@@ -171,7 +172,7 @@ func (s *Session) pour(rows *sql.Rows, sink domain.Sink) error {
 	}
 	columns := make([]domain.Column, len(types))
 	for i, t := range types {
-		columns[i] = domain.Column{Name: t.Name(), Type: strings.ToLower(t.DatabaseTypeName())}
+		columns[i] = domain.Column{Name: t.Name(), Type: typeName(t.DatabaseTypeName())}
 	}
 	if err := sink.Columns(columns); err != nil {
 		return err
@@ -186,7 +187,7 @@ func (s *Session) pour(rows *sql.Rows, sink domain.Sink) error {
 		}
 		out := make([]any, len(cells))
 		for i, v := range cells {
-			out[i] = s.cell(types[i].DatabaseTypeName(), v)
+			out[i] = s.cell(types[i], v)
 		}
 		if err := sink.Row(out); errors.Is(err, domain.ErrEnough) {
 			return nil
@@ -195,6 +196,15 @@ func (s *Session) pour(rows *sql.Rows, sink domain.Sink) error {
 		}
 	}
 	return rows.Err()
+}
+
+// typeName: of a type made in the database, as an enum, a driver may know
+// only the number.
+func typeName(name string) string {
+	if _, err := strconv.Atoi(name); err == nil {
+		return "user-defined"
+	}
+	return strings.ToLower(name)
 }
 
 // Write runs the statements in one transaction, on a connection that is

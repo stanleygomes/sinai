@@ -7,8 +7,10 @@ package sqlserver
 import (
 	"context"
 	"crypto/tls"
+	"database/sql"
 	"errors"
 	"net"
+	"time"
 
 	driver "github.com/microsoft/go-mssqldb"
 	"github.com/microsoft/go-mssqldb/msdsn"
@@ -107,7 +109,11 @@ var flavor = sqldb.Flavor{
 	},
 }
 
-func cell(typeName string, v any) (any, bool) {
+func cell(column *sql.ColumnType, v any) (any, bool) {
+	typeName := column.DatabaseTypeName()
+	if at, ok := v.(time.Time); ok && typeName == "TIME" {
+		return at.Format("15:04:05.9999999"), true
+	}
 	if raw, ok := v.([]byte); ok && typeName == "UNIQUEIDENTIFIER" {
 		var id driver.UniqueIdentifier
 		if err := id.Scan(raw); err == nil {

@@ -8,7 +8,9 @@ import (
 	"database/sql"
 	"errors"
 	"net"
+	"reflect"
 	"strings"
+	"time"
 
 	driver "github.com/sijms/go-ora/v3"
 	"github.com/sijms/go-ora/v3/network"
@@ -17,6 +19,7 @@ import (
 	"github.com/stanleygomes/sinai/internal/engine"
 	"github.com/stanleygomes/sinai/internal/engine/sqldb"
 	"github.com/stanleygomes/sinai/internal/engine/sqltext"
+	"github.com/stanleygomes/sinai/internal/kit/datetime"
 	"github.com/stanleygomes/sinai/internal/kit/escape"
 )
 
@@ -51,7 +54,7 @@ func (Engine) Open(ctx context.Context, t engine.Target) (engine.Session, error)
 	c := t.Connection
 	// Fast login keeps a cookie that Oracle 23 refuses: with it, only the
 	// first connection of the process works (go-ora 3.0.1).
-	options := map[string]string{"PROGRAM": "sinai", "CONNECTION TIMEOUT": "10", "FAST LOGIN": "false"}
+	options := map[string]string{"PROGRAM": "sinai", "CONNECTION TIMEOUT": "10", "FAST LOGIN": "false", "SERVER LOCATION": "UTC"}
 	if sid := c.Options["sid"]; sid != "" {
 		options["SID"] = sid
 	}
@@ -79,6 +82,7 @@ var flavor = sqldb.Flavor{
 	Quote:      func(s string) string { return escape.Quote(s, `"`, `"`) },
 	Fold:       strings.ToUpper,
 	Error:      explain,
+	Cell:       cell,
 	CanWrite: `SELECT (SELECT COUNT(*) FROM user_tables)
 		+ (SELECT COUNT(*) FROM session_privs WHERE privilege LIKE 'INSERT ANY%' OR privilege LIKE 'UPDATE ANY%' OR privilege LIKE 'DELETE ANY%' OR privilege LIKE 'CREATE%TABLE')
 		+ (SELECT COUNT(*) FROM all_tab_privs WHERE grantee = USER AND privilege IN ('INSERT', 'UPDATE', 'DELETE')) FROM dual`,
@@ -120,6 +124,21 @@ func definition(ctx context.Context, q sqldb.Querier, schema, name string) (stri
 		}
 	}
 	return strings.TrimSpace(text.String), rows.Err()
+}
+
+// cell: the driver tells no names of types. A date without a zone comes in
+// UTC (SERVER LOCATION above), and one with a zone comes in its own. An interval
+// is said to be text but comes as a date that lost part of it (go-ora
+// 3.0.1): no value is better than a wrong one.
+func cell(column *sql.ColumnType, v any) (any, bool) {
+	at, ok := v.(time.Time)
+	if !ok {
+		return nil, false
+	}
+	if kind := column.ScanType(); kind != nil && kind.Kind() == reflect.String {
+		return "(an interval: read it with TO_CHAR)", true
+	}
+	return datetime.Cell(at, at.Location() != time.UTC), true
 }
 
 func explain(err error) error {
