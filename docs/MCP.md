@@ -62,7 +62,7 @@ The databases you can use, with engine, environment and what you can do on each.
 
 ### list_tables
 
-The tables, views, collections or keys of a connection.
+The tables, views, collections or keys of a connection. Of Redis, 1000 keys at most: look for others with SCAN 0 MATCH pattern, in query.
 
 | Takes | | |
 | --- | --- | --- |

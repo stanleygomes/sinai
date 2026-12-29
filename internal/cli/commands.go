@@ -17,6 +17,7 @@ func everyone() []Command {
 		},
 		{
 			Path: []string{"tables"}, Args: "CONNECTION", Min: 1, Max: 1, Summary: "List tables, views, collections or keys", run: tables, Flags: []Flag{formatFlag},
+			Details:  []string{"Of Redis, 1000 keys at most: look for others with SCAN 0 MATCH pattern, in query."},
 			Examples: [][2]string{{"sinai tables shop", "Everything with rows in the connection shop"}},
 		},
 		{

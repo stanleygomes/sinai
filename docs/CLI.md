@@ -38,6 +38,8 @@ List tables, views, collections or keys
 sinai tables CONNECTION [options]
 ```
 
+Of Redis, 1000 keys at most: look for others with SCAN 0 MATCH pattern, in query.
+
 | Option | |
 | --- | --- |
 | `--format table\|json\|csv` | How to print. The default is table; json is the one for programs. |

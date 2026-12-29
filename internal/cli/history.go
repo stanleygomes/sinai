@@ -126,7 +126,7 @@ func (c *Call) brief(all []core.Event) error {
 			who += "/" + e.Via
 		}
 		_, err := fmt.Fprintf(c.Out, "%s  %-14s  %-16s  %-12s  %-16s  %s\n", datetime.Local(e.Time), text.Cut(who, 14), e.Action,
-			text.Cut(e.Connection, 12), ending(e), text.Cut(escape.Visible(text.OneLine(what(e))), 100))
+			e.Connection, ending(e), text.Cut(escape.Visible(text.OneLine(what(e))), 100))
 		if err != nil {
 			return err
 		}

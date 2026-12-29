@@ -202,7 +202,7 @@ func New(run, version string) *mcp.Server {
 	mcp.AddTool(m, tool("list_connections", "List connections", true,
 		"The databases you can use, with engine, environment and what you can do on each. Start here."), s.list)
 	mcp.AddTool(m, tool("list_tables", "List tables", true,
-		"The tables, views, collections or keys of a connection."), s.tables)
+		"The tables, views, collections or keys of a connection. Of Redis, 1000 keys at most: look for others with SCAN 0 MATCH pattern, in query."), s.tables)
 	mcp.AddTool(m, tool("describe_table", "Describe table", true,
 		"How a table is made: columns, types, primary key, indexes and foreign keys. Of a MongoDB collection, the fields seen in its first documents. Use it before writing a statement about a table."), s.describe)
 	mcp.AddTool(m, tool("query", "Query", true,
