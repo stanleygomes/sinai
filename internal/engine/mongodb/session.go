@@ -6,6 +6,8 @@ import (
 	"errors"
 	"slices"
 	"sort"
+	"strings"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -20,7 +22,13 @@ type session struct {
 	db     *mongo.Database
 }
 
-func (s *session) Close() error { return s.client.Disconnect(context.Background()) }
+// Close does not wait for a server that is gone: the driver would look for it
+// to say goodbye.
+func (s *session) Close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	return s.client.Disconnect(ctx)
+}
 
 func (s *session) Read(ctx context.Context, statement string, sink domain.Sink) error {
 	if err := engine.OnlyReads(classify(statement)); err != nil {
@@ -206,7 +214,9 @@ func (s *session) Objects(ctx context.Context) ([]domain.Object, error) {
 	}
 	var out []domain.Object
 	for _, spec := range specs {
-		out = append(out, domain.Object{Name: spec.Name, Type: spec.Type})
+		if !strings.HasPrefix(spec.Name, "system.") { // the server's own
+			out = append(out, domain.Object{Name: spec.Name, Type: spec.Type})
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
