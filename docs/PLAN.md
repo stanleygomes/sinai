@@ -181,10 +181,10 @@ Função até 60 linhas, arquivo até 400, sem `panic`, exportado documentado.
 
 | Sem `sudo` | Com `sudo` |
 | --- | --- |
-| `connections`, `tables`, `describe`, `ddl` | `connections add/edit/rm/test/import` |
+| `connections`, `tables`, `describe` | `connections add/edit/rm/test/import` |
 | `query`, `execute`, `export` | `allow`, `revoke`, `grants` |
-| `requests`, `request <n>` | `approve`, `reject` |
-| `mcp`, `doctor`, `help`, `version` | `ssh add/edit/rm`, `log`, `update` |
+| `requests`, `request <n>` | `pending`, `approve`, `reject` |
+| `mcp`, `doctor`, `help`, `version` | `ssh add/rm`, `log` |
 
 - **Ajuda:** cada comando tem resumo, uso, opções, exemplos e códigos de
   saída, tudo numa estrutura só, que gera `sinai help`, `docs/CLI.md` e o
@@ -306,3 +306,18 @@ Windows.
   Nada é apagado: um arquivo por mês. Escrita só roda depois de registrada.
 - Docker rootless fica para o final.
 - Todas as etapas e todos os bancos de uma vez; reparos depois.
+
+## 16. O que mudou ao construir (2026-12-29)
+
+- **`ddl` entrou no `describe`**, que já mostra o `CREATE` quando o servidor
+  o escreve.
+- **`ssh edit` não existe:** `ssh add` com o mesmo nome substitui o perfil.
+- **`update` não existe:** rodar o instalador de novo atualiza e guarda os
+  dados.
+- **Oracle também precisa do usuário só de leitura:** uma função do banco com
+  transação autônoma escapa da transação `READ ONLY`.
+- **`go-ora` 3.0.1 só conecta uma vez por processo no Oracle 23** com o login
+  rápido, então ele fica desligado.
+- **Regra do `sudo` provada** com `sudo` e `sudo-rs`: a senha digitada para
+  outro comando não serve para o `sinai`. Mas serve para outros comandos por
+  alguns minutos, e o `doctor` avisa se isso estiver valendo.
