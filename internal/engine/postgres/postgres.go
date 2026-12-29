@@ -4,7 +4,9 @@ package postgres
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -110,6 +112,9 @@ func explain(err error) error {
 	}
 	if server.Code == "57014" {
 		return context.DeadlineExceeded
+	}
+	if strings.HasPrefix(server.Code, "57P") {
+		return fmt.Errorf("the server closed the connection (%s): %w", server.Code, driver.ErrBadConn)
 	}
 	message := server.Message + " (" + server.Code + ")"
 	if server.Hint != "" {

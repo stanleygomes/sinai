@@ -130,6 +130,8 @@ func explain(err error) error {
 	switch server.ErrCode {
 	case 1017, 28000, 28001, 1045, 28009:
 		return domain.Errorf(domain.Unreachable, "the server refused the login (ORA-%05d)", server.ErrCode)
+	case 1033, 1034, 1089, 3113, 3114, 3135, 12505, 12514, 12516, 12518, 12528:
+		return domain.Errorf(domain.Unreachable, "the database is not up, or is not in this server (ORA-%05d)", server.ErrCode)
 	case 1466:
 		return domain.Errorf(domain.Database, "the table has just been changed, and a read-only transaction cannot see it yet: try again in a few seconds (ORA-01466)")
 	case 1013:

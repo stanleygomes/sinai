@@ -8,7 +8,10 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"io"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/stanleygomes/sinai/internal/domain"
 	"github.com/stanleygomes/sinai/internal/engine"
@@ -34,10 +37,17 @@ type Flavor struct {
 	Cell func(typeName string, v any) (any, bool)
 	// Error rewrites an error of the driver; nil keeps it.
 	Error func(error) error
+	// Self asks for the number of the connection, and Kill is the statement
+	// that ends it: for a server that goes on with a statement after the
+	// client leaves. Empty when it notices by itself.
+	Self string
+	Kill func(id int64) string
 	// CanWrite gives one row with a number above zero when the login writes.
 	CanWrite string
 	Catalog  Catalog
 }
+
+const maxOpen = 4
 
 // Session is a pool of connections with one login.
 type Session struct {
@@ -48,7 +58,7 @@ type Session struct {
 // Open checks that the login works.
 func Open(ctx context.Context, connector driver.Connector, f Flavor) (*Session, error) {
 	db := sql.OpenDB(connector)
-	db.SetMaxOpenConns(4)
+	db.SetMaxOpenConns(maxOpen)
 	db.SetMaxIdleConns(2)
 	s := &Session{db: db, f: f}
 	if err := db.PingContext(ctx); err != nil {
@@ -70,18 +80,71 @@ func (s *Session) fail(err error) error {
 // Close ends every connection.
 func (s *Session) Close() error { return s.db.Close() }
 
+// again repeats the start of a transaction while the pool gives connections
+// that the server closed, as when it restarted. Nothing ran on them yet.
+func (s *Session) again(begin func() error) error {
+	err := begin()
+	for range maxOpen {
+		if err == nil || !s.stale(err) {
+			break
+		}
+		err = begin()
+	}
+	return err
+}
+
+// stale: the server had closed the connection before this call.
+func (s *Session) stale(err error) bool {
+	if s.f.Error != nil && errors.Is(s.f.Error(err), driver.ErrBadConn) {
+		return true
+	}
+	for _, gone := range []error{driver.ErrBadConn, io.EOF, io.ErrUnexpectedEOF, syscall.EPIPE, syscall.ECONNRESET} {
+		if errors.Is(err, gone) {
+			return true
+		}
+	}
+	return false
+}
+
+// guard ends the statement in the server when ctx ends first. free is
+// called when the statement is over.
+func (s *Session) guard(ctx context.Context, tx *sql.Tx) (free func(), err error) {
+	if s.f.Kill == nil {
+		return func() {}, nil
+	}
+	var id int64
+	if err := tx.QueryRowContext(ctx, s.f.Self).Scan(&id); err != nil {
+		return nil, err
+	}
+	stop := context.AfterFunc(ctx, func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_, _ = s.db.ExecContext(ctx, s.f.Kill(id)) // it may have ended by itself
+	})
+	return func() { stop() }, nil
+}
+
 // reading gives a transaction that is undone at the end, whatever happens.
 func (s *Session) reading(ctx context.Context, use func(*sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: s.f.ReadOnlyTx})
+	var tx *sql.Tx
+	err := s.again(func() (err error) {
+		tx, err = s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: s.f.ReadOnlyTx})
+		if err == nil && s.f.StartRead != "" {
+			if _, err = tx.ExecContext(ctx, s.f.StartRead); err != nil {
+				_ = tx.Rollback()
+			}
+		}
+		return err
+	})
 	if err != nil {
 		return s.fail(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if s.f.StartRead != "" {
-		if _, err := tx.ExecContext(ctx, s.f.StartRead); err != nil {
-			return s.fail(err)
-		}
+	free, err := s.guard(ctx, tx)
+	if err != nil {
+		return s.fail(err)
 	}
+	defer free()
 	return s.fail(use(tx))
 }
 
@@ -140,19 +203,36 @@ func (s *Session) Write(ctx context.Context, statements []string, limit int) ([]
 	if err := s.batch(statements); err != nil {
 		return nil, err
 	}
-	conn, err := s.db.Conn(ctx)
+	var tx *sql.Tx
+	leave := func() {}
+	err := s.again(func() error {
+		conn, err := s.db.Conn(ctx)
+		if err != nil {
+			return err
+		}
+		leave = func() {
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+			_ = conn.Close()
+		}
+		// Some drivers only find out that the server is gone when they ask.
+		if err = conn.PingContext(ctx); err == nil {
+			tx, err = conn.BeginTx(ctx, nil)
+		}
+		if err != nil {
+			leave()
+		}
+		return err
+	})
 	if err != nil {
 		return nil, s.fail(err)
 	}
-	defer func() {
-		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
-		_ = conn.Close()
-	}()
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, s.fail(err)
-	}
+	defer leave()
 	defer func() { _ = tx.Rollback() }()
+	free, err := s.guard(ctx, tx)
+	if err != nil {
+		return nil, s.fail(err)
+	}
+	defer free()
 	var out []domain.Result
 	for _, statement := range statements {
 		result, err := s.change(ctx, tx, statement, limit)

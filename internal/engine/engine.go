@@ -6,7 +6,9 @@ package engine
 import (
 	"context"
 	"crypto/tls"
+	"database/sql/driver"
 	"errors"
+	"io"
 	"net"
 	"os"
 
@@ -98,7 +100,8 @@ func Failure(err error) error {
 		return domain.Errorf(domain.Timeout, "the statement took too long and was stopped")
 	case errors.Is(err, context.Canceled):
 		return domain.Errorf(domain.Timeout, "the statement was cancelled")
-	case errors.As(err, &op), errors.As(err, &network):
+	case errors.As(err, &op), errors.As(err, &network), errors.Is(err, driver.ErrBadConn),
+		errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 		return domain.Errorf(domain.Unreachable, "the database server did not answer")
 	}
 	return domain.Errorf(domain.Database, "%s", err.Error())

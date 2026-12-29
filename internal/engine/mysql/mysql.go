@@ -74,6 +74,8 @@ var flavor = sqldb.Flavor{
 	Classify:   dialect.Classify,
 	Quote:      func(s string) string { return escape.Quote(s, "`", "`") },
 	Error:      explain,
+	Self:       `SELECT CONNECTION_ID()`,
+	Kill:       func(id int64) string { return "KILL " + strconv.FormatInt(id, 10) },
 	CanWrite: `SELECT (SELECT COUNT(*) FROM information_schema.user_privileges WHERE privilege_type IN ` + writes + `)
 		+ (SELECT COUNT(*) FROM information_schema.schema_privileges WHERE privilege_type IN ` + writes + `)
 		+ (SELECT COUNT(*) FROM information_schema.table_privileges WHERE privilege_type IN ` + writes + `)`,
