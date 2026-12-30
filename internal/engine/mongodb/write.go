@@ -2,16 +2,21 @@ package mongodb
 
 import (
 	"context"
+	"errors"
+	"slices"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/x/mongo/driver/topology"
 
 	"github.com/stanleygomes/sinai/internal/domain"
 	"github.com/stanleygomes/sinai/internal/engine"
 )
 
 // Write runs one statement, or several in a transaction (replica sets only).
+// One that takes many documents also gets a transaction, where there is one:
+// alone, the server would keep what it did before an error.
 func (s *session) Write(ctx context.Context, statements []string, limit int) ([]domain.Result, error) {
 	var commands []command
 	for _, text := range statements {
@@ -21,21 +26,51 @@ func (s *session) Write(ctx context.Context, statements []string, limit int) ([]
 		}
 		commands = append(commands, parsed...)
 	}
-	if len(commands) == 1 {
-		r, err := s.write(ctx, commands[0], limit)
-		return []domain.Result{r}, failure(err)
+	if len(commands) != 1 {
+		for _, c := range commands {
+			if class, _ := c.classify(); class > domain.ClassChange && c.method != "updateMany" && c.method != "deleteMany" {
+				return nil, bad("%s cannot be undone together with others: send it alone", c.method)
+			}
+		}
+		results, err := s.together(ctx, commands, limit)
+		return results, failure(err)
 	}
-	for _, c := range commands {
-		if class, _ := c.classify(); class > domain.ClassChange && c.method != "updateMany" && c.method != "deleteMany" {
-			return nil, bad("%s cannot be undone together with others: send it alone", c.method)
+	many := slices.Contains([]string{"insertMany", "updateMany", "deleteMany"}, commands[0].method)
+	if many {
+		results, err := s.together(ctx, commands, limit)
+		var refused mongo.CommandError
+		if !errors.As(err, &refused) || refused.Code != noTransactions {
+			return results, failure(err)
 		}
 	}
+	r, err := s.write(ctx, commands[0], limit)
+	if err == nil {
+		return []domain.Result{r}, nil
+	}
+	var nowhere topology.ServerSelectionError
+	if errors.As(err, &nowhere) {
+		return nil, failure(err) // it was not sent
+	}
+	err = failure(err)
+	if many && domain.CodeOf(err) == domain.Database {
+		return nil, domain.Errorf(domain.Database, "%s; this server has no transactions, so what it did before the error was saved", err.Error())
+	}
+	return nil, engine.Unconfirmed(err)
+}
+
+// noTransactions is the code of a server that is not a replica set.
+const noTransactions = 20
+
+// together runs the commands in one transaction.
+func (s *session) together(ctx context.Context, commands []command, limit int) ([]domain.Result, error) {
 	tx, err := s.client.StartSession()
 	if err != nil {
-		return nil, failure(err)
+		return nil, err
 	}
 	defer tx.EndSession(context.WithoutCancel(ctx))
+	ran := false // all of them, so what is left is the commit
 	out, err := tx.WithTransaction(ctx, func(ctx context.Context) (any, error) {
+		ran = false
 		var results []domain.Result
 		for _, c := range commands {
 			r, err := s.write(ctx, c, limit)
@@ -44,13 +79,14 @@ func (s *session) Write(ctx context.Context, statements []string, limit int) ([]
 			}
 			results = append(results, r)
 		}
+		ran = true
 		return results, nil
 	})
-	if err != nil {
-		return nil, failure(err)
+	if err != nil && ran {
+		return nil, engine.Unconfirmed(failure(err))
 	}
 	results, _ := out.([]domain.Result)
-	return results, nil
+	return results, err
 }
 
 func affected(n int64, err error) (domain.Result, error) {

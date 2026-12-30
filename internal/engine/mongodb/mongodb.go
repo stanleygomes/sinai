@@ -83,8 +83,10 @@ func failure(err error) error {
 		switch command.Code {
 		case 18:
 			return domain.Errorf(domain.Unreachable, "the server refused the login (18)")
-		case 20:
+		case noTransactions:
 			return domain.Errorf(domain.Invalid, "this server has no transactions (it is not a replica set): send each statement alone")
+		case 251, 290:
+			return domain.Errorf(domain.Timeout, "the server gave up the transaction, usually for taking over a minute, and undid it: make the change in parts")
 		case 50:
 			return domain.Errorf(domain.Timeout, "the statement took too long and was stopped")
 		}
