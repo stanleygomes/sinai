@@ -294,6 +294,14 @@ func (s *Session) change(ctx context.Context, tx *sql.Tx, statement string, limi
 	if err := s.pour(rows, keep); err != nil {
 		return domain.Result{}, err
 	}
+	// A procedure may answer and only then fail: hear it to the end.
+	for rows.NextResultSet() {
+		for rows.Next() {
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return domain.Result{}, err
+	}
 	return domain.Result{Rows: &keep.Rows}, nil
 }
 
