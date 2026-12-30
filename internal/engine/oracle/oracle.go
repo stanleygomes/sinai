@@ -76,13 +76,13 @@ func (Engine) Open(ctx context.Context, t engine.Target) (engine.Session, error)
 const mine = `SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')`
 
 var flavor = sqldb.Flavor{
-	StartRead:  "SET TRANSACTION READ ONLY",
-	DDLCommits: true,
-	Classify:   dialect.Classify,
-	Quote:      func(s string) string { return escape.Quote(s, `"`, `"`) },
-	Fold:       strings.ToUpper,
-	Error:      explain,
-	Cell:       cell,
+	StartRead: "SET TRANSACTION READ ONLY",
+	Commits:   dialect.Commits,
+	Classify:  dialect.Classify,
+	Quote:     func(s string) string { return escape.Quote(s, `"`, `"`) },
+	Fold:      strings.ToUpper,
+	Error:     explain,
+	Cell:      cell,
 	CanWrite: `SELECT (SELECT COUNT(*) FROM user_tables)
 		+ (SELECT COUNT(*) FROM session_privs WHERE privilege LIKE 'INSERT ANY%' OR privilege LIKE 'UPDATE ANY%' OR privilege LIKE 'DELETE ANY%' OR privilege LIKE 'CREATE%TABLE')
 		+ (SELECT COUNT(*) FROM all_tab_privs WHERE grantee = USER AND privilege IN ('INSERT', 'UPDATE', 'DELETE')) FROM dual`,

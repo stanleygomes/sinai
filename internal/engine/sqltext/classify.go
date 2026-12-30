@@ -24,6 +24,26 @@ func (d Dialect) Classify(src string) []domain.Statement {
 	return out
 }
 
+// together are the verbs that never commit what is open.
+var together = []string{
+	"INSERT", "UPDATE", "DELETE", "MERGE", "REPLACE", "SELECT", "WITH", "VALUES", "TABLE", "SHOW", "DESCRIBE", "DESC", "EXPLAIN",
+}
+
+// Commits tells whether a statement may commit the open transaction, on a
+// server where a change of structure does. In doubt, it may.
+func (d Dialect) Commits(statement string) bool {
+	for _, toks := range d.split(lex(d, statement).out) {
+		for at(toks, 0) == "(" {
+			toks = toks[1:]
+		}
+		class, _ := d.classify(toks)
+		if class >= domain.ClassUnknown || !slices.Contains(together, at(toks, 0)) {
+			return true
+		}
+	}
+	return false
+}
+
 // split cuts on ';'. A statement that carries a body of code (a procedure, a
 // block) has ';' inside, so it takes all the rest.
 func (d Dialect) split(toks []token) [][]token {

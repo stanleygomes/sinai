@@ -28,9 +28,10 @@ type Flavor struct {
 	// ReadOnlyTx: BeginTx takes ReadOnly. StartRead runs first in a read.
 	ReadOnlyTx bool
 	StartRead  string
-	// DDLCommits: changing structure commits what is open.
-	DDLCommits bool
-	Classify   func(string) []domain.Statement
+	// Commits tells whether a statement commits what is open, on a server
+	// where a change of structure does; nil when none does.
+	Commits  func(statement string) bool
+	Classify func(string) []domain.Statement
 	// Quote quotes an identifier. Fold is what the server does to a bare one.
 	Quote func(string) string
 	Fold  func(string) string
@@ -259,14 +260,11 @@ func (s *Session) Write(ctx context.Context, statements []string, limit int) ([]
 
 // batch refuses what could not be undone together.
 func (s *Session) batch(statements []string) error {
-	if !s.f.DDLCommits || len(statements) < 2 {
+	if s.f.Commits == nil || len(statements) < 2 {
 		return nil
 	}
 	for _, text := range statements {
-		class := domain.Worst(s.f.Classify(text)).Class
-		drops := strings.HasPrefix(strings.ToUpper(strings.TrimSpace(text)), "DROP") ||
-			strings.HasPrefix(strings.ToUpper(strings.TrimSpace(text)), "TRUNCATE")
-		if class == domain.ClassSchema || class == domain.ClassUnknown || drops {
+		if s.f.Commits(text) {
 			return domain.Errorf(domain.Invalid, "this server commits when the structure changes, so the statements could not be undone together: send each one alone")
 		}
 	}

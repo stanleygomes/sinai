@@ -70,7 +70,7 @@ const writes = `('INSERT', 'UPDATE', 'DELETE', 'DROP', 'ALTER', 'CREATE')`
 
 var flavor = sqldb.Flavor{
 	ReadOnlyTx: true,
-	DDLCommits: true,
+	Commits:    dialect.Commits,
 	Classify:   dialect.Classify,
 	Quote:      func(s string) string { return escape.Quote(s, "`", "`") },
 	Error:      explain,
