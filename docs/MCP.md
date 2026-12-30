@@ -200,7 +200,7 @@ Changes data or structure. It answers status done when it ran, or status pending
 | Takes | | |
 | --- | --- | --- |
 | `connection` | string | name of the connection, as list_connections gives it |
-| `statement` | string | what to run, in the language of the engine; several statements separated by ; run in one transaction |
+| `statement` | string | what to run, in the language of the engine; several statements separated by ; run in one transaction (Redis: one per line, and what ran before an error stays) |
 
 | Gives | | |
 | --- | --- | --- |

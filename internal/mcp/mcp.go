@@ -40,7 +40,7 @@ type queryInput struct {
 
 type executeInput struct {
 	Connection string `json:"connection" jsonschema:"name of the connection, as list_connections gives it"`
-	Statement  string `json:"statement" jsonschema:"what to run, in the language of the engine; several statements separated by ; run in one transaction"`
+	Statement  string `json:"statement" jsonschema:"what to run, in the language of the engine; several statements separated by ; run in one transaction (Redis: one per line, and what ran before an error stays)"`
 }
 
 type requestInput struct {

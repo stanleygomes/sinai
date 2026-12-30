@@ -43,7 +43,8 @@ func everyone() []Command {
 			Flags: []Flag{formatFlag, {Name: "wait", Help: "When the change needs approval, wait for the answer instead of leaving with code 5."}},
 			Details: []string{
 				"Whether it runs now, waits for a person or is denied depends on the permission, and no option changes that. A change that waits gets a number and leaves with code 5; nothing ran. It expires in 15 minutes.",
-				"Several statements separated by ; run in one transaction: all of them stay, or none does.",
+				"Several statements separated by ; run in one transaction: all of them stay, or none does. Redis takes one command per line and does not undo: if one fails while it runs, the others stay, and the error says so.",
+				"If the connection is lost while the change is being saved, the error says that it may have been saved: look at the data before you send it again.",
 			},
 			Examples: [][2]string{
 				{`sinai execute shop "update customers set city = 'Lisbon' where id = 7"`, "Change a row"},

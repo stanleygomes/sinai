@@ -58,6 +58,26 @@ read, and another one for changes (`--write-user`). When you add a connection,
 Sinai tells you if its reader could write. In the last three rows, treat this
 as required for production.
 
+## Transactions
+
+You never send `BEGIN`, `COMMIT` or `SET`: Sinai opens and ends the
+transaction of each call, and nothing stays open between calls. A read is
+always undone. A change is saved when it ends well; an error, a timeout, a
+lost connection or a crash of Sinai undoes all of it. The isolation is the
+default of the server.
+
+| Database | What to know |
+| --- | --- |
+| PostgreSQL, SQL Server, SQLite | changes of structure are undone too |
+| MySQL, MariaDB, Oracle | a change of structure saves at once, so it only runs alone |
+| MySQL, MariaDB | tables that are not InnoDB (as MyISAM) do not undo anything |
+| MongoDB | needs a replica set. Without one, a call takes one statement, and what `insertMany`, `updateMany` or `deleteMany` did before an error stays |
+| Redis | nobody sees half of a call, but a command that fails does not undo the others |
+
+A procedure with its own `COMMIT` can save before the call ends. If the
+connection is lost during the `COMMIT`, nobody knows the result: the error
+says that the change **may have been saved**, so look before you repeat it.
+
 ## Approvals
 
 A request shows who asked, from which program, where, and the whole statement,
