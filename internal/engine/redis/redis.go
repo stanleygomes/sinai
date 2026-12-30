@@ -162,8 +162,8 @@ func plain(v any) any {
 	return fmt.Sprint(v)
 }
 
-// Write runs one command, or several inside MULTI. Redis has no rollback:
-// the commands are checked before, and a wrong one stops all.
+// Write runs one command, or several inside MULTI. A malformed one stops
+// all, but Redis does not undo: when one fails while it runs, the others stay.
 func (s *session) Write(ctx context.Context, statements []string, limit int) ([]domain.Result, error) {
 	pipe := s.client.TxPipeline()
 	var done []*driver.Cmd
@@ -177,7 +177,7 @@ func (s *session) Write(ctx context.Context, statements []string, limit int) ([]
 		done = append(done, pipe.Do(ctx, args...))
 	}
 	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, driver.Nil) {
-		return nil, failure(err)
+		return nil, engine.Unconfirmed(partial(failure(err), done))
 	}
 	out := make([]domain.Result, len(done))
 	for i, cmd := range done {
@@ -190,6 +190,24 @@ func (s *session) Write(ctx context.Context, statements []string, limit int) ([]
 		out[i].Rows = &keep.Rows
 	}
 	return out, nil
+}
+
+// partial tells which commands stayed. One that was only queued has neither
+// a value nor an error.
+func partial(err error, done []*driver.Cmd) error {
+	saved, failed := 0, 0
+	for i, cmd := range done {
+		switch {
+		case errors.Is(cmd.Err(), driver.Nil), cmd.Err() == nil && cmd.Val() != nil:
+			saved++
+		case cmd.Err() != nil && failed == 0:
+			failed = i + 1
+		}
+	}
+	if saved == 0 || domain.CodeOf(err) != domain.Database {
+		return err
+	}
+	return domain.Errorf(domain.Database, "command %d failed: %s. Redis does not undo: the other %d were saved", failed, err.Error(), saved)
 }
 
 const listed = 1000
