@@ -88,6 +88,15 @@ func OnlyReads(statements []domain.Statement) error {
 	return nil
 }
 
+// Unconfirmed is for a change that was sent and whose answer was lost: only
+// the server knows whether it was saved, and to repeat it could do it twice.
+func Unconfirmed(err error) error {
+	if code := domain.CodeOf(err); err != nil && (code == domain.Unreachable || code == domain.Timeout) {
+		return domain.Errorf(code, "%s; the change may have been saved or not: look at the data before you send it again", err.Error())
+	}
+	return err
+}
+
 // Failure turns an error of a driver into one that can be shown.
 func Failure(err error) error {
 	var known *domain.Error

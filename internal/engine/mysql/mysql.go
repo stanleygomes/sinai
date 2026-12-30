@@ -5,6 +5,7 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	sqldriver "database/sql/driver"
 	"errors"
 	"net"
 	"strconv"
@@ -118,6 +119,9 @@ func definition(ctx context.Context, q sqldb.Querier, schema, name string) (stri
 
 func explain(err error) error {
 	var server *driver.MySQLError
+	if errors.Is(err, driver.ErrInvalidConn) {
+		return sqldriver.ErrBadConn // the server closed it
+	}
 	if !errors.As(err, &server) {
 		return nil
 	}

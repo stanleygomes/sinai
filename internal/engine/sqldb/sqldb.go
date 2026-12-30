@@ -247,13 +247,18 @@ func (s *Session) Write(ctx context.Context, statements []string, limit int) ([]
 	var out []domain.Result
 	for _, statement := range statements {
 		result, err := s.change(ctx, tx, statement, limit)
-		if err != nil {
+		if err != nil && s.f.Commits != nil && s.f.Commits(statement) {
+			return nil, engine.Unconfirmed(s.fail(err))
+		} else if err != nil {
 			return nil, s.fail(err)
 		}
 		out = append(out, result)
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, s.fail(err) // the COMMIT was not sent
+	}
 	if err := tx.Commit(); err != nil {
-		return nil, s.fail(err)
+		return nil, engine.Unconfirmed(s.fail(err))
 	}
 	return out, nil
 }
