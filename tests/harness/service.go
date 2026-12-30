@@ -47,6 +47,7 @@ type Service struct {
 	mu     sync.Mutex
 	said   bytes.Buffer // everything it ever printed, to look for leaks
 	stop   func()
+	kill   func()
 }
 
 // Serve starts the service.
@@ -95,6 +96,7 @@ func (s *Service) Start() {
 		_ = cmd.Wait()
 		_ = errs.Close()
 	})
+	s.kill = func() { _ = cmd.Process.Kill() }
 	for range 100 {
 		if _, err := os.Stat(d("run/admin.sock")); err == nil {
 			return
@@ -106,6 +108,13 @@ func (s *Service) Start() {
 
 // Stop ends the service.
 func (s *Service) Stop() { s.stop() }
+
+// Kill ends the service with no goodbye, as a crash does.
+func (s *Service) Kill() {
+	s.kill()
+	s.stop()
+	_ = os.RemoveAll(filepath.Join(s.Dir, "run"))
+}
 
 // Answer is what a command gave.
 type Answer struct {

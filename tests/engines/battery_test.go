@@ -57,7 +57,11 @@ type fixture struct {
 	attacks []string
 	// options for the command line.
 	flags []string
+	// ledger is what the tests of transactions need, on a SQL server.
+	ledger ledger
 }
+
+func port(f fixture) string { return fmt.Sprint(f.conn.Port) }
 
 // then separates two statements.
 func (f fixture) then() string {
@@ -112,6 +116,9 @@ func run(t *testing.T, f fixture) {
 	t.Run("errors", f.errors)
 	t.Run("writes", f.writes)
 	t.Run("service", f.service)
+	if f.ledger.ask != nil {
+		t.Run("transactions", f.transactions)
+	}
 }
 
 func (f fixture) reads(t *testing.T) {
